@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.1](https://github.com/jostled-org/panes/compare/panes-wasm-v0.7.0...panes-wasm-v0.7.1) - 2026-12-05
+
+### Other
+
+- updated the following local packages: panes
+
 ## [0.7.0](https://github.com/jostled-org/panes/compare/panes-wasm-v0.6.3...panes-wasm-v0.7.0) - 2026-10-25
 
 ### Added

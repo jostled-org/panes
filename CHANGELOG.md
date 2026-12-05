@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.0](https://github.com/jostled-org/panes/compare/panes-v0.23.0...panes-v0.24.0) - 2026-12-05
+
+### Other
+
+- *(deps)* [**breaking**] update dependencies, taffy to 0.16, egui to 0.38
+
 ## [0.23.0](https://github.com/jostled-org/panes/compare/panes-v0.22.0...panes-v0.23.0) - 2026-10-25
 
 ### Added
