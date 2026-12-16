@@ -5,7 +5,6 @@ edition = "2024"
 description = "Renderer-agnostic layout engine with declarative ergonomics"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/jostled-org/panes"
-homepage = "https://github.com/jostled-org/panes"
 keywords = ["layout", "egui", "panels", "css", "tui"]
 categories = ["gui", "command-line-interface"]
 exclude = ["docs/", "logs/"]
@@ -25,7 +24,7 @@ toml = { version = "1", optional = true }
 workspace = true
 
 [workspace]
-members = [".", "panes-ratatui", "panes-egui", "panes-css", "panes-wasm"]
+members = [".", "panes-ratatui", "panes-egui", "panes-css", "panes-wasm", "panes-femtovg"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

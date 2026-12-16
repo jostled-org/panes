@@ -32,8 +32,24 @@ jobs:
         with:
           components: rustfmt, clippy
       - run: cargo fmt --check
+      - name: Verify adapter dependency isolation
+        shell: bash
+        run: |
+          packages=(-p panes -p panes-egui -p panes-ratatui -p panes-css -p panes-wasm)
+          cargo build --locked --all-features "${packages[@]}"
+          tree=$(cargo tree --locked --all-features --target all -e normal,build \
+            --prefix none --format '{p}' "${packages[@]}")
+          if [[ $'\n'"$tree" == *$'\nfemtovg '* ]]; then
+            printf '%s\n' 'FemtoVG reached an existing package' >&2
+            exit 1
+          fi
+          adapter=$(cargo tree --locked -p panes-femtovg -e normal,build --prefix none --format '{p}')
+          [[ $'\n'"$adapter" == *$'\nfemtovg '* ]]
+          [[ $'\n'"$adapter" != *$'\nwgpu '* ]]
       - run: cargo clippy --workspace --all-features -- -D warnings
       - run: cargo install pedant && find . -path '*/src/*.rs' | xargs pedant check
+      - name: Provide software Vulkan for the offscreen canvas tests
+        run: sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers
       - run: cargo test --workspace --all-features
       - run: cargo install cargo-deny && cargo deny --workspace check
 

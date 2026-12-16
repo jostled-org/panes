@@ -106,12 +106,13 @@ let snapshot = rt.snapshot()?;
 let mut rt2 = LayoutRuntime::from_snapshot(snapshot)?;
 ```
 
-Adapters convert rects to renderer-native types:
+Choose an adapter for your renderer.
 
 | Crate | Target | Rect type |
 |---|---|---|
 | [`panes-ratatui`](https://crates.io/crates/panes-ratatui) | ratatui | `ratatui::layout::Rect` (u16, edge-rounded) |
 | [`panes-egui`](https://crates.io/crates/panes-egui) | egui | `egui::Rect` (f32) |
+| [`panes-femtovg`](https://github.com/jostled-org/panes/tree/main/panes-femtovg) | FemtoVG | `&panes::Rect` with local coordinates and scoped clipping |
 | [`panes-css`](https://crates.io/crates/panes-css) | Browser | CSS declarations (browser solves layout) |
 | [`panes-wasm`](https://crates.io/crates/panes-wasm) | Canvas/JS | `WasmRect` (f64) |
 

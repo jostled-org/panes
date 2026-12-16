@@ -2,6 +2,8 @@
 ignore = []
 
 [licenses]
+# The test-only wgpu Vulkan backend uses libloading via ash.
+exceptions = [{ crate = "libloading@=0.8.9", allow = ["ISC"] }]
 allow = [
     "MIT",
     "Apache-2.0",
