@@ -37,6 +37,26 @@ fn offscreen_reads_canvas_pixels() {
     check_pixel(&pixels, 40, 80, [0; 3]);
 }
 
+#[test]
+fn offscreen_reuses_device_across_threads_with_fresh_canvas_state() {
+    let mut first = Offscreen::new().unwrap();
+    let device = first.device().clone();
+    first.canvas.translate(12.0, 16.0);
+    fill(&mut first.canvas, [0.0, 0.0, 32.0, 32.0], RED);
+    check_pixel(&first.read().unwrap(), 20, 24, RED);
+
+    std::thread::spawn(move || {
+        let mut next = Offscreen::new().unwrap();
+        assert_eq!(next.device(), &device);
+        fill(&mut next.canvas, [0.0, 0.0, 8.0, 8.0], GREEN);
+        let pixels = next.read().unwrap();
+        check_pixel(&pixels, 4, 4, GREEN);
+        check_pixel(&pixels, 20, 24, BLACK);
+    })
+    .join()
+    .unwrap();
+}
+
 const PANEL: Rect = Rect {
     x: 8.0,
     y: 20.0,

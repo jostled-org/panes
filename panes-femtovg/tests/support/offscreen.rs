@@ -1,4 +1,4 @@
-use std::sync::mpsc;
+use std::sync::{LazyLock, Mutex, MutexGuard, mpsc};
 
 use femtovg::{Canvas, Color, renderer::WGPURenderer};
 use thiserror::Error;
@@ -9,11 +9,19 @@ const ROW_BYTES: u32 = WIDTH * 4;
 const _: () = assert!(ROW_BYTES.is_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT));
 
 #[derive(Debug, Error)]
-pub enum RenderError {
+pub enum SetupError {
     #[error("no offscreen graphics adapter available: {0}")]
     Adapter(#[from] wgpu::RequestAdapterError),
     #[error("failed to open graphics device: {0}")]
     Device(#[from] wgpu::RequestDeviceError),
+}
+
+#[derive(Debug, Error)]
+pub enum RenderError {
+    #[error(transparent)]
+    Setup(#[from] &'static SetupError),
+    #[error("a previous offscreen draw panicked while holding the device")]
+    Poisoned,
     #[error("failed to initialize canvas: {0:?}")]
     Canvas(#[from] femtovg::ErrorKind),
     #[error("frame produced no commands")]
@@ -28,27 +36,45 @@ pub enum RenderError {
     Range(#[from] wgpu::MapRangeError),
 }
 
-/// Fixed-size RGBA8 surface shared by the example and rendering tests.
-pub struct Offscreen {
-    pub canvas: Canvas<WGPURenderer>,
+struct Gpu {
     device: wgpu::Device,
     queue: wgpu::Queue,
 }
 
-impl Offscreen {
-    pub fn new() -> Result<Self, RenderError> {
+impl Gpu {
+    fn open() -> Result<Self, SetupError> {
         let instance = wgpu::Instance::default();
         let adapter = pollster::block_on(instance.request_adapter(&Default::default()))?;
         let (device, queue) = pollster::block_on(adapter.request_device(&Default::default()))?;
-        let renderer = WGPURenderer::new(device.clone(), queue.clone());
+        Ok(Self { device, queue })
+    }
+}
+
+// Avoid overlapping Vulkan setup and teardown on software drivers.
+// Reuse the device and queue while giving each draw its own canvas.
+static GPU: LazyLock<Result<Mutex<Gpu>, SetupError>> =
+    LazyLock::new(|| Gpu::open().map(Mutex::new));
+
+/// Each surface holds the device until readback or drop. Finish one before
+/// opening another. Fields drop in order so the canvas releases its renderer
+/// before the next test acquires the device.
+pub struct Offscreen {
+    pub canvas: Canvas<WGPURenderer>,
+    gpu: MutexGuard<'static, Gpu>,
+}
+
+impl Offscreen {
+    pub(super) fn device(&self) -> &wgpu::Device {
+        &self.gpu.device
+    }
+
+    pub fn new() -> Result<Self, RenderError> {
+        let gpu = GPU.as_ref()?.lock().map_err(|_| RenderError::Poisoned)?;
+        let renderer = WGPURenderer::new(gpu.device.clone(), gpu.queue.clone());
         let mut canvas = Canvas::new(renderer)?;
         canvas.set_size(WIDTH, HEIGHT, 1.0);
         canvas.clear_rect(0, 0, WIDTH, HEIGHT, Color::black());
-        Ok(Self {
-            canvas,
-            device,
-            queue,
-        })
+        Ok(Self { canvas, gpu })
     }
 
     pub fn read(mut self) -> Result<Box<[u8]>, RenderError> {
@@ -57,19 +83,20 @@ impl Offscreen {
             .canvas
             .flush_to_output(&target)
             .ok_or(RenderError::EmptyFrame)?;
-        let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
+        let buffer = self.device().create_buffer(&wgpu::BufferDescriptor {
             label: Some("RGBA readback"),
             size: u64::from(ROW_BYTES * HEIGHT),
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
-        self.queue
+        self.gpu
+            .queue
             .submit([render, self.copy_pixels(&target, &buffer)]);
         self.map_pixels(&buffer)
     }
 
     fn texture(&self) -> wgpu::Texture {
-        self.device.create_texture(&wgpu::TextureDescriptor {
+        self.device().create_texture(&wgpu::TextureDescriptor {
             label: Some("Offscreen canvas"),
             size: wgpu::Extent3d {
                 width: WIDTH,
@@ -87,7 +114,7 @@ impl Offscreen {
     }
 
     fn copy_pixels(&self, texture: &wgpu::Texture, buffer: &wgpu::Buffer) -> wgpu::CommandBuffer {
-        let mut encoder = self.device.create_command_encoder(&Default::default());
+        let mut encoder = self.device().create_command_encoder(&Default::default());
         let layout = wgpu::TexelCopyBufferLayout {
             offset: 0,
             bytes_per_row: Some(ROW_BYTES),
@@ -107,7 +134,7 @@ impl Offscreen {
             // A failed poll can drop the receiver before this callback runs.
             drop(sender.send(result));
         });
-        self.device.poll(wgpu::PollType::wait_indefinitely())?;
+        self.device().poll(wgpu::PollType::wait_indefinitely())?;
         receiver.recv()??;
         let pixels = Box::from(&*buffer.get_mapped_range(..)?);
         buffer.unmap();
