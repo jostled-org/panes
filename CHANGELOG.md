@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.24.1](https://github.com/jostled-org/panes/compare/panes-v0.24.0...panes-v0.24.1) - 2026-12-16
+
+### Added
+
+- *(panes-femtovg)* add scoped panel and overlay drawing
+
+### Fixed
+
+- *(ci)* correct cargo-deny version syntax for libloading
+
 ## [0.24.0](https://github.com/jostled-org/panes/compare/panes-v0.23.0...panes-v0.24.0) - 2026-12-05
 
 ### Other

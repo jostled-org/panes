@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.2](https://github.com/jostled-org/panes/compare/panes-ratatui-v0.6.1...panes-ratatui-v0.6.2) - 2026-12-16
+
+### Added
+
+- *(panes-femtovg)* add scoped panel and overlay drawing
+
 ## [0.6.1](https://github.com/jostled-org/panes/compare/panes-ratatui-v0.6.0...panes-ratatui-v0.6.1) - 2026-12-05
 
 ### Other
