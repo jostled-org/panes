@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.14.0](https://github.com/jostled-org/panes/compare/panes-css-v0.13.1...panes-css-v0.14.0) - 2026-12-16
+
+### Other
+
+- *(deps)* [**breaking**] upgrade taffy to 0.17 and refresh workspace dependencies
+
 ## [0.13.1](https://github.com/jostled-org/panes/compare/panes-css-v0.13.0...panes-css-v0.13.1) - 2026-12-16
 
 ### Added
