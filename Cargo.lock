@@ -1053,7 +1053,7 @@ dependencies = [
 
 [[package]]
 name = "panes"
-version = "0.24.1"
+version = "0.25.0"
 dependencies = [
  "criterion",
  "ratatui",
@@ -1067,7 +1067,7 @@ dependencies = [
 
 [[package]]
 name = "panes-css"
-version = "0.13.1"
+version = "0.14.0"
 dependencies = [
  "criterion",
  "panes",
@@ -1077,7 +1077,7 @@ dependencies = [
 
 [[package]]
 name = "panes-egui"
-version = "0.9.1"
+version = "0.9.2"
 dependencies = [
  "criterion",
  "egui",
@@ -1087,7 +1087,7 @@ dependencies = [
 
 [[package]]
 name = "panes-femtovg"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "femtovg",
  "panes",
@@ -1098,7 +1098,7 @@ dependencies = [
 
 [[package]]
 name = "panes-ratatui"
-version = "0.6.2"
+version = "0.6.3"
 dependencies = [
  "criterion",
  "panes",
@@ -1108,7 +1108,7 @@ dependencies = [
 
 [[package]]
 name = "panes-wasm"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "criterion",
  "panes",
