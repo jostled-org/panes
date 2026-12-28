@@ -20,6 +20,10 @@ pub enum Intent {
     NextField,
     NextOperator,
     AdjustSeconds(i64),
+    Navigate {
+        from: Option<(Key, usize)>,
+        motion: crate::Motion,
+    },
     Scroll(isize),
     ResizeColumn(usize, i32),
     Follow(bool),
@@ -48,6 +52,7 @@ pub struct Widget {
     pub focused: bool,
     pub structure: Structure,
     pub(crate) cursor: Option<usize>,
+    pub(crate) composite: Option<crate::Composite>,
     pub(crate) lines: Vec<Box<[Part]>>,
     #[cfg(feature = "egui")]
     pub(crate) password: Option<Box<str>>,
@@ -63,6 +68,7 @@ impl Widget {
             focused: false,
             structure: Structure::Plain,
             cursor: None,
+            composite: None,
             lines: Vec::new(),
             #[cfg(feature = "egui")]
             password: None,
@@ -91,7 +97,7 @@ impl Widget {
         self.focused = true;
         self
     }
-    pub fn rows(&self) -> impl ExactSizeIterator<Item = &[Part]> {
+    pub fn rows(&self) -> impl ExactSizeIterator<Item = &[Part]> + DoubleEndedIterator {
         self.lines.iter().map(AsRef::as_ref)
     }
     pub fn parts(&self) -> impl Iterator<Item = &Part> {
@@ -187,7 +193,7 @@ impl Widget {
     pub fn input(&self, area: Rect, input: Input) -> Option<Intent> {
         match input {
             Input::Pointer(x, y) | Input::Touch(x, y) => self.hit(area, x, y),
-            Input::Activate if self.focused => self.action(self.cursor()?),
+            Input::Activate if self.focused => self.activate_cursor(),
             Input::Move(direction) if self.focused => {
                 let mut slider = self.slider_model()?;
                 slider.adjust(direction).map(Intent::Set)

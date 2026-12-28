@@ -44,8 +44,20 @@ impl Cell {
 
 #[component]
 pub fn Control(#[prop(into)] view: Snapshot, on_action: Callback<ControlEvent>) -> impl IntoView {
-    if view.with_untracked(|w| matches!(w.structure, Structure::Grid { .. })) {
-        return crate::grid::grid(view, on_action).into_any();
+    use panes_widgets::Composite;
+    let binding = crate::keyboard::Binding::new(view, on_action);
+    match view.with_untracked(|w| w.composite()) {
+        Some(Composite::Grid) => return crate::grid::grid(view, on_action).into_any(),
+        Some(kind @ (Composite::Tabs | Composite::Menu)) => {
+            return crate::options::roving(binding, kind).into_any();
+        }
+        Some(Composite::ComboBox { .. } | Composite::Commands { .. }) => {
+            return crate::options::search(binding).into_any();
+        }
+        Some(kind @ (Composite::Tree | Composite::TreeGrid)) => {
+            return crate::hierarchy::tree(binding, kind).into_any();
+        }
+        None => (),
     }
     let rows = move || {
         view.with(|w| {
@@ -124,7 +136,7 @@ fn cell_view(cell: Cell) -> impl IntoView {
 fn part_view(cell: Cell, mark: Mark, action: bool) -> AnyView {
     let text = move || cell.text();
     match mark{
- Mark::Field|Mark::Multiline|Mark::Password|Mark::Number|Mark::Date=>fields::editor(cell,mark),
+ Mark::Field|Mark::Multiline|Mark::Password|Mark::Number|Mark::Date=>fields::editor(cell,mark,None),
  Mark::Check(_)|Mark::Radio(_)|Mark::Switch(_)=>fields::check(cell,mark),
  Mark::Slider(..)=>fields::slider(cell),
  Mark::Metric=>view!{<output>{text}</output>}.into_any(),

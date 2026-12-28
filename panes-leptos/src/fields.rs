@@ -1,8 +1,9 @@
 use crate::controls::Cell;
+use crate::{keyboard::Binding, options};
 use leptos::{html, prelude::*};
 use panes_widgets::{Checkbox, Mark, State};
 
-pub fn editor(cell: Cell, mark: Mark) -> AnyView {
+pub fn editor(cell: Cell, mark: Mark, combo: Option<Binding>) -> AnyView {
     let composing = RwSignal::new(false);
     let committed = StoredValue::new(false);
     let name = move || cell.view.with(|w| w.name.to_string());
@@ -55,7 +56,14 @@ pub fn editor(cell: Cell, mark: Mark) -> AnyView {
         }
         Some(())
     });
-    view!{<input node_ref=field type=kind aria-label=name readonly=readonly aria-invalid=invalid
+    let press = move |e| {
+        if let Some(binding) = combo.filter(|_| !composing.get_untracked()) {
+            options::search_key(binding, e)
+        }
+    };
+    view!{<input node_ref=field type=kind role=combo.map(|_|"combobox") aria-autocomplete=combo.map(|_|"list")
+ aria-expanded=move||combo.map(|b|options::open(b).to_string()) aria-controls=combo.map(options::list_id)
+ aria-activedescendant=move||combo.and_then(Binding::active) on:keydown=press aria-label=name readonly=readonly aria-invalid=invalid
  inputmode=matches!(mark,Mark::Number).then_some("decimal")
  title=matches!(mark,Mark::Date).then_some("RFC 3339 with UTC offset")
  disabled=move||cell.disabled() on:input=input on:compositionstart=start on:compositionend=finish/>}.into_any()

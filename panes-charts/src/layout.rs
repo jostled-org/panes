@@ -17,13 +17,36 @@ impl Chart<'_> {
         }
         scene.backdrop(self, labels)?;
         scene.axes(self, &data, labels)?;
-        match self.kind {
-            Kind::Gauge { value, .. } => scene.gauge(self, value.clean(), labels),
+        let populated = match self.kind {
+            Kind::Gauge { value, .. } => {
+                scene.gauge(self, value.clean(), labels);
+                true
+            }
             Kind::Donut => scene.donut(self, &data, labels)?,
-            Kind::Heatmap => scene.heatmap(self, &data, labels),
-            Kind::Topology { nodes, links } => scene.topology(nodes, links)?,
-            Kind::Selector(view) => scene.selector(view, labels),
+            Kind::Heatmap => {
+                scene.heatmap(self, &data, labels);
+                data.rows
+                    .iter()
+                    .flat_map(|r| &r.entries)
+                    .any(|p| scene.x.contains(p.x) && p.value.number().is_some())
+            }
+            Kind::Topology { nodes, links } => {
+                scene.topology(nodes, links)?;
+                !nodes.is_empty()
+            }
+            Kind::Selector(view) => {
+                scene.selector(view, labels);
+                true
+            }
             _ => scene.cartesian(self, &data, labels),
+        };
+        if !populated {
+            scene.summary.push_str(" · No data");
+            scene.label(
+                Point::new(scene.plot.x, scene.plot.center().1),
+                "No data",
+                scene.theme.text,
+            );
         }
         scene.foreground(self, labels)?;
         scene.finish(self, labels)?;
@@ -251,9 +274,6 @@ impl Scene {
         Ok(())
     }
     fn finish(&mut self, c: &Chart<'_>, labels: &impl Labels) -> Result<(), ChartError> {
-        if self.targets.is_empty() {
-            self.summary.push_str(" · No data");
-        }
         if let Some(target) = self.targets.iter().find(|t| Some(t.id) == self.selection) {
             let p = target.anchor;
             write!(self.summary, " · Selected {}", target.description).ok();

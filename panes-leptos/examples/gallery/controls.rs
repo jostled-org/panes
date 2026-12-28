@@ -36,8 +36,11 @@ fn build(status: Status) -> Result<AnyView, ControlError> {
         .into_iter()
         .map(move |widget| {
             let title = format!("{:02}  ·  {}", widget.key, widget.name);
+            let is_menu=widget.key==30;
+            let open=RwSignal::new(!is_menu);
             let snapshot = RwSignal::new(Arc::new(widget));
             let action = Callback::new(move |event: ControlEvent| {
+                if is_menu && matches!(event.intent,Intent::Choose(_)|Intent::Dismiss){open.set(false)}
                 if event.key == 23 {
                     status.record(Ok(()));
                     return;
@@ -47,7 +50,8 @@ fn build(status: Status) -> Result<AnyView, ControlError> {
                     status.record(outcome)
                 }
             });
-            view! {<article><h3>{title}</h3><Control view=snapshot on_action=action/></article>}
+            let trigger=is_menu.then(||view!{<button id="menu-opener" aria-haspopup="menu" aria-expanded=move||open.get().to_string() on:click=move|_|open.set(true)>"Open menu"</button>});
+            view! {<article><h3>{title}</h3>{trigger}<Show when=move||open.get()><Control view=snapshot on_action=action/></Show></article>}
         })
         .collect_view();
     let board = board(status)?;
@@ -151,17 +155,22 @@ fn board(status: Status) -> Result<AnyView, ControlError> {
 }
 
 fn virtual_grid(status: Status) -> Result<AnyView, ControlError> {
-    let rows: Vec<_> = (1..=100_000)
-        .map(|i| Row::new(i, &["North", "Online"]))
-        .collect();
-    let mut grid = Grid::new(&rows, &[200., 120.])?;
+    let mut grid = Grid::new(&stations_for_grid(false, false), &[200., 120.])?;
     grid.scroll(0, 320., 32.);
     let snapshot = RwSignal::new(Arc::new(Widget::grid(104, "Live stations", &grid)));
     let buttons = RwSignal::new(Arc::new(Widget::grid_controls(105, "Viewport", &grid)));
     let model = StoredValue::new(grid);
+    let reversed = StoredValue::new(false);
+    let filtered = StoredValue::new(false);
     let apply = move |intent| {
         let result = model.try_update_value(|g| {
-            g.apply(intent)?;
+            match intent {
+                Some(intent) => g.apply(intent)?,
+                None => g.refresh(&stations_for_grid(
+                    reversed.get_value(),
+                    filtered.get_value(),
+                ))?,
+            }
             snapshot.set(Arc::new(Widget::grid(104, "Live stations", g)));
             buttons.set(Arc::new(Widget::grid_controls(105, "Viewport", g)));
             Ok(())
@@ -170,8 +179,21 @@ fn virtual_grid(status: Status) -> Result<AnyView, ControlError> {
             status.record(outcome)
         }
     };
-    let action = Callback::new(move |event: ControlEvent| apply(event.intent));
-    Ok(view!{<h2>"100,000 stations"</h2><button id="scroll" on:click=move|_|apply(Intent::Scroll(10))>"Next page"</button>
+    let action = Callback::new(move |event: ControlEvent| apply(Some(event.intent)));
+    Ok(view!{<h2>"100,000 stations"</h2><button id="scroll" on:click=move|_|apply(Some(Intent::Scroll(10)))>"Next page"</button>
+ <button id="reverse" on:click=move|_|{reversed.update_value(|value|*value = !*value);apply(None)}>"Reverse rows"</button>
+ <button id="filter-grid" on:click=move|_|{filtered.update_value(|value|*value = !*value);apply(None)}>"Toggle odd keys"</button>
  <section class="board"><div id="virtual"><Control view=snapshot on_action=action/></div>
  <Control view=buttons on_action=action/></section>}.into_any())
+}
+
+fn stations_for_grid(reversed: bool, filtered: bool) -> Vec<Row<'static>> {
+    let mut rows: Vec<_> = (1..=100_000)
+        .filter(|key| !filtered || key % 2 == 1)
+        .map(|key| Row::new(key, &["North", "Online"]))
+        .collect();
+    if reversed {
+        rows.reverse()
+    }
+    rows
 }

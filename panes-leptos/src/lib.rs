@@ -14,6 +14,12 @@ mod fields;
 #[cfg(feature = "widgets")]
 mod grid;
 #[cfg(feature = "widgets")]
+mod hierarchy;
+#[cfg(feature = "widgets")]
+mod keyboard;
+#[cfg(feature = "widgets")]
+mod options;
+#[cfg(feature = "widgets")]
 mod semantics;
 #[cfg(feature = "widgets")]
 pub use controls::{Control, Modal};

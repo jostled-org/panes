@@ -232,7 +232,7 @@ fn lists() -> Result<Vec<(Key, Choices<'static>)>, ControlError> {
 impl Showcase {
     pub fn apply(&mut self, key: Key, intent: Intent, text: &str) -> Result<(), ControlError> {
         if let Some((_, list)) = self.choices.iter_mut().find(|(id, _)| *id == key) {
-            return apply_list(list, intent, text);
+            return list.apply(intent, text);
         }
         match (key, intent) {
             (4, Intent::Edit) => self.text = TextInput::single(text),
@@ -244,12 +244,7 @@ impl Showcase {
             (16, Intent::Choose(id)) => {
                 self.table.select(id);
             }
-            (17, Intent::Expand(id)) => {
-                self.tree.toggle(id);
-            }
-            (17, Intent::Choose(id)) => {
-                self.tree.select(id);
-            }
+            (17, action) => self.tree.apply(action)?,
             (22, Intent::Edit) => self.number.edit(text),
             (25, Intent::Choose(id)) => self.toggle_item(id),
             (26, action) => self.date.apply(action, text)?,
@@ -261,12 +256,7 @@ impl Showcase {
                 self.accordion.toggle(id);
             }
             (34, action) => self.grid.apply(action)?,
-            (35, Intent::Expand(id)) => {
-                self.branches.toggle(id);
-            }
-            (35, Intent::Choose(id)) => {
-                self.branches.select(id);
-            }
+            (35, action) => self.branches.apply(action)?,
             (36, Intent::Choose(id)) => {
                 self.log.select(id);
             }
@@ -293,16 +283,4 @@ impl Showcase {
         };
         self.table.sort(index, order)
     }
-}
-fn apply_list(list: &mut Choices<'_>, intent: Intent, text: &str) -> Result<(), ControlError> {
-    match intent {
-        Intent::Edit => list.search(text),
-        Intent::Open if list.is_open() => list.cancel(),
-        Intent::Open => list.open(),
-        Intent::Choose(id) => {
-            list.choose(id).ok_or(ControlError::InvalidValue)?;
-        }
-        _ => return Err(ControlError::InvalidValue),
-    }
-    Ok(())
 }

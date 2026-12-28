@@ -6,6 +6,7 @@ pub struct Dashboard {
     pub light: bool,
     pub filtered: bool,
     pub selected: Option<Item>,
+    pub correction: Option<Sample>,
     pub appended: u32,
     pub window: Option<Window>,
 }
@@ -41,7 +42,11 @@ impl Dashboard {
     ) -> Result<T, ChartError> {
         let window = self.view()?;
         let first = self.appended.saturating_sub(52);
-        let points: Vec<_> = (first..=11 + self.appended).map(sample).collect();
+        let mut points: Vec<_> = (first..=11 + self.appended).map(sample).collect();
+        points.extend(
+            self.correction
+                .filter(|sample| sample.x >= f64::from(first)),
+        );
         let other: Vec<_> = (first..=11 + self.appended)
             .step_by(2)
             .map(|i| Sample::new(i.into(), 18. + f64::from(i * 7 % 28)))

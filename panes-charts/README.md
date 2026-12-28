@@ -80,7 +80,7 @@ Both web lookups return trusted HTML fragments such as `Some(scene.svg())` or
 `Some(widget.html())`. The SVG escapes caller labels. Transform pointer coordinates
 through its view box before hit testing. Both web modes use the same Rust model.
 The public marks, clips, formatter and target data also support reactive hosts that
-own their DOM. The Leptos adapter is tracked separately in #71.
+own their DOM. The [Leptos adapter](../panes-leptos/README.md) uses the same scene.
 
 ## Input and live updates
 
@@ -89,6 +89,14 @@ and send Next, Previous, Activate, Escape or Blur for keyboard operation. Publis
 the scene summary and the current target description to the accessibility bridge.
 Arrow navigation visits each target, including colliding events. The target anchor
 positions a tooltip. Hosts choose how to present the tooltip and focus indicator.
+Each input resolves against the current scene, even if the key is unchanged.
+For updates between inputs, retain the item key and read `scene.find(key)` on
+each new frame. This picks up corrections without replaying a selection.
+
+The no-data summary describes the plotted data. A visible segment can cross
+the viewport without either endpoint in view. Thresholds, annotations and
+events remain inspectable on an empty plot. A donut reports a zero total only
+when at least one weight was measured. Missing weights have no percentage.
 
 Share one `Window` across charts, apply each command once and redraw on change.
 Set each time axis to its range and cursor. Use `project`, `unproject` and
@@ -107,7 +115,7 @@ for i in 0..4096 {
 let mut window = Window::new(Domain::new(0., 4095.)?);
 window.apply(Command::Preset(600.))?;
 let visible = history.visible(window.range(), 160);
-assert!(visible.len() <= 7 * 160);
+assert!(visible.len() <= 11 * 160);
 # Ok::<(), panes_charts::ChartError>(())
 ```
 
@@ -115,8 +123,10 @@ The optional history ring indexes extrema and discontinuities. Append and
 correction take logarithmic time without allocating after construction. Inserting
 a new out-of-order timestamp shifts later samples. A full ring discards samples
 older than the retained window. Pass `visible` the plot width in pixels or cells
-before resolving dense series. It visits indexed ranges and keeps at most seven
-samples per column, including spikes and gaps. More than one threshold transition
+before resolving dense series. A column retains endpoints, extrema, the first
+and last stale samples, and intervening breaks. The bound is seven samples per
+column without stale readings and eleven with them. Multiple stale intervals
+in a single column can coalesce. More than one threshold transition
 can share a pixel. For exact inspection use `crossings` or `crossings_from`, which
 scan the requested time interval lazily. Use `get` to step through the raw data.
 

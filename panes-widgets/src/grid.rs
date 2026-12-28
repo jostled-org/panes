@@ -134,6 +134,7 @@ impl Grid<'_> {
     /// Scroll by rows or resize in logical units. Never transfer keyboard focus on scroll.
     pub fn apply(&mut self, intent: crate::Intent) -> Result<(), ControlError> {
         match intent {
+            crate::Intent::Navigate { from, motion } => self.move_cursor(from, motion),
             crate::Intent::Scroll(delta) => {
                 self.first = window(
                     self.rows.len(),
@@ -176,5 +177,47 @@ impl crate::Widget {
             }));
         }
         view
+    }
+}
+
+impl Grid<'_> {
+    fn move_cursor(
+        &mut self,
+        from: Option<(Key, usize)>,
+        motion: crate::Motion,
+    ) -> Result<(), ControlError> {
+        use crate::Motion;
+        let (key, column) = from
+            .or(self.focused_cell())
+            .or_else(|| self.window().first().map(|r| (r.key, 0)))
+            .ok_or(ControlError::InvalidValue)?;
+        let index = *self.positions.get(&key).ok_or(ControlError::InvalidValue)?;
+        if column >= self.widths.len() {
+            return Err(ControlError::InvalidColumn);
+        }
+        if index < self.first || index >= self.first + self.window().len() {
+            return Err(ControlError::InvalidValue);
+        }
+        self.column = column;
+        self.cursor = Some(key);
+        let last = self.rows.len() - 1;
+        let end = self.widths.len() - 1;
+        let (next, col) = match motion {
+            Motion::Step(direction) => {
+                return self
+                    .navigate(direction)
+                    .map(drop)
+                    .ok_or(ControlError::InvalidValue);
+            }
+            Motion::Home => (index, 0),
+            Motion::End => (index, end),
+            Motion::First => (0, 0),
+            Motion::Last => (last, end),
+            Motion::PageDown => (index.saturating_add(self.capacity).min(last), column),
+            Motion::PageUp => (index.saturating_sub(self.capacity), column),
+        };
+        self.column = col;
+        self.focus(self.rows[next].key);
+        Ok(())
     }
 }

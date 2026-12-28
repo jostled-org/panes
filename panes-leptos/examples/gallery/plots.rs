@@ -8,11 +8,24 @@ use std::sync::Arc;
 #[derive(Clone, Copy)]
 struct Board {
     model: RwSignal<Dashboard>,
-    inspect: RwSignal<String>,
+    inspect: RwSignal<Option<(RwSignal<Arc<Scene>>, Item)>>,
     ticks: RwSignal<u32>,
     error: RwSignal<String>,
 }
 impl Board {
+    fn readout(self) -> String {
+        self.inspect
+            .get()
+            .and_then(|(scene, id)| scene.with(|s| s.find(id).map(|t| t.description.to_string())))
+            .into_iter()
+            .collect()
+    }
+    fn correct(self) {
+        if let Some((_, Item::Sample(1, time))) = self.inspect.get_untracked() {
+            self.model
+                .update(|m| m.correction = Some(panes_charts::Sample::new(time, 93.)));
+        }
+    }
     fn record(self, result: Result<(), ChartError>) {
         self.error.set(match result {
             Ok(()) => String::new(),
@@ -41,7 +54,7 @@ impl Board {
             self.model.update(|m| m.selected = Some(target));
         }
     }
-    fn receive(self, index: usize, event: ChartEvent) {
+    fn receive(self, index: usize, scene: RwSignal<Arc<Scene>>, event: ChartEvent) {
         let hover = matches!(
             event,
             ChartEvent::Inspect {
@@ -54,18 +67,12 @@ impl Board {
                 self.error.set(e);
                 return;
             }
-            ChartEvent::Inspect {
-                item,
-                x,
-                input,
-                description,
-                ..
-            } => {
-                self.inspect.set(description.into());
+            ChartEvent::Inspect { item, x, input, .. } => {
+                self.inspect.set(Some((scene, item)));
                 self.inspect_item(index, item, x, input);
             }
             ChartEvent::Clear => {
-                self.inspect.set(String::new());
+                self.inspect.set(None);
                 self.model.update(|m| m.selected = None);
                 self.navigate(Command::Cursor(None));
             }
@@ -83,7 +90,7 @@ impl Board {
         let scene = RwSignal::new(initial);
         let size = RwSignal::new(Viewport::default());
         let resize = Callback::new(move |v| size.set(v));
-        let action = Callback::new(move |event| self.receive(index, event));
+        let action = Callback::new(move |event| self.receive(index, scene, event));
         Effect::new(move |_| {
             let v = size.get();
             if v.width <= 0. || v.height <= 0. {
@@ -126,7 +133,7 @@ fn describe(window: Window) -> String {
 pub fn gallery(light: RwSignal<bool>, ticks: RwSignal<u32>, error: RwSignal<String>) -> AnyView {
     let board = Board {
         model: RwSignal::new(Dashboard::default()),
-        inspect: RwSignal::new(String::new()),
+        inspect: RwSignal::new(None),
         ticks,
         error,
     };
@@ -174,11 +181,12 @@ fn build(board: Board, light: RwSignal<bool>) -> Result<AnyView, ChartError> {
     Ok(view! {<h2>"Telemetry · SVG and Canvas"</h2>
     <div class="actions">
     <button id="append" on:click=append>"Append sample"</button>
+    <button id="correct" disabled=move||!matches!(board.inspect.get(),Some((_,Item::Sample(1,_)))) on:click=move|_|board.correct()>"Correct North sample"</button>
     <button id="latest" on:click=move|_|board.navigate(Command::Latest)>"Live"</button>
     <button on:click=move|_|board.navigate(Command::Preset(5.))>"Last 5 s"</button>
     <button on:click=move|_|board.navigate(Command::Reset)>"Reset"</button>
     <output id="range">{move||board.range()}</output>
-    <output id="inspect">{move||board.inspect.get()}</output>
+    <output id="inspect">{move||board.readout()}</output>
     </div>{linked}<section id="plots" class="samples plots">{plots}</section>{stream}}
     .into_any())
 }
@@ -203,11 +211,7 @@ fn linked(board: Board) -> AnyView {
         Arc::new(Widget::checkbox(106, "North only", checked))
     });
     let metric = Signal::derive(move || {
-        Arc::new(Widget::formatted_metric(
-            107,
-            "Inspection",
-            board.inspect.get(),
-        ))
+        Arc::new(Widget::formatted_metric(107, "Inspection", board.readout()))
     });
     let action = Callback::new(move |event: ControlEvent| {
         if event.intent == Intent::Toggle {

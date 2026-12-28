@@ -44,7 +44,7 @@ struct Routing {
     drag: StoredValue<Option<(i32, Point)>>,
     node: NodeRef<html::Div>,
     send: Callback<ChartEvent>,
-    reading: RwSignal<String>,
+    reading: RwSignal<Option<Item>>,
 }
 impl Routing {
     fn inspect(self, input: Input) {
@@ -56,12 +56,12 @@ impl Routing {
         let target = state.route(&scene, input);
         self.interaction.set_value(state);
         if input == Input::Escape {
-            self.reading.set(String::new());
+            self.reading.set(None);
             self.send.run(ChartEvent::Clear);
             return;
         }
         if let Some(t) = target {
-            self.reading.set(t.description.to_string());
+            self.reading.set(Some(t.id));
             self.send.run(ChartEvent::Inspect {
                 item: t.id,
                 x: t.x,
@@ -182,7 +182,7 @@ pub fn ChartView(
 ) -> impl IntoView {
     let viewport = RwSignal::new(Viewport::default());
     let node = NodeRef::<html::Div>::new();
-    let reading = RwSignal::new(String::new());
+    let reading = RwSignal::new(None);
     let routing = Routing {
         scene,
         node,
@@ -213,7 +213,7 @@ pub fn ChartView(
     on:pointercancel=move|_|routing.cancel()
     on:blur=move|_|routing.inspect(Input::Blur)>
     {content}
-    <output style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-live="polite">{move||reading.get()}</output>
+    <output style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)" aria-live="polite">{move||scene.with(|s|reading.get().and_then(|id|s.find(id)).map(|t|t.description.to_string()))}</output>
     </div>
     </Measure>}
 }

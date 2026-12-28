@@ -21,6 +21,7 @@ impl Widget {
     }
     pub fn grid(key: Key, name: &str, grid: &Grid<'_>) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
+        view.composite = Some(crate::Composite::Grid);
         view.structure = crate::Structure::Grid {
             first: grid.first_row(),
             total: grid.row_count(),
@@ -41,12 +42,17 @@ impl Widget {
     pub fn tree(key: Key, name: &str, tree: &Tree<'_>) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
         view.structure = crate::Structure::TreeGrid;
+        view.composite = Some(match tree.is_grid() {
+            true => crate::Composite::TreeGrid,
+            false => crate::Composite::Tree,
+        });
         for branch in tree.visible() {
             let row = branch.row;
             let indent = tree_indent(tree, row, branch.depth);
             view.push(std::iter::once(indent).chain(cells(row, tree.selected(), &[])));
         }
         view.choose_cursor(tree.focused());
+        view.cursor = view.cursor.map(|index| index + tree.column());
         view
     }
     pub fn details(key: Key, name: &str, items: &[(&str, Option<&str>)]) -> Self {
@@ -143,6 +149,7 @@ impl Widget {
     }
     pub fn menu(key: Key, name: &str, menu: &ContextMenu<'_>) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
+        view.composite = Some(crate::Composite::Menu);
         for entry in menu.entries() {
             view.push([Part::new(entry.name, Mark::Menu)
                 .action(Intent::Choose(entry.key))

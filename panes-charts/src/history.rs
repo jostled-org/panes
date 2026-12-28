@@ -1,26 +1,33 @@
 use crate::{ChartError, Domain, Sample, Value};
-use std::cmp::Ordering;
+use std::{cmp::Ordering, num::NonZeroUsize};
+
+// One-based indices keep both pairs of quality boundaries in two words each.
+fn slot_index(position: NonZeroUsize) -> usize {
+    position.get() - 1
+}
 
 #[derive(Clone, Copy, Default)]
 struct Bucket {
     low: Option<usize>,
     high: Option<usize>,
-    gap: Option<usize>,
-    last_gap: Option<usize>,
+    gap: Option<NonZeroUsize>,
+    last_gap: Option<NonZeroUsize>,
+    stale: Option<NonZeroUsize>,
+    last_stale: Option<NonZeroUsize>,
 }
 impl Bucket {
     fn leaf(slot: usize, reading: Value) -> Self {
-        match reading.number() {
-            Some(_) => Self {
-                low: Some(slot),
-                high: Some(slot),
-                ..Self::default()
-            },
-            None => Self {
-                gap: Some(slot),
-                last_gap: Some(slot),
-                ..Self::default()
-            },
+        let position = NonZeroUsize::new(slot + 1);
+        let measured = reading.number().map(|_| slot);
+        let gap = position.filter(|_| measured.is_none());
+        let stale = position.filter(|_| matches!(reading, Value::Stale(_)));
+        Self {
+            low: measured,
+            high: measured,
+            gap,
+            last_gap: gap,
+            stale,
+            last_stale: stale,
         }
     }
     fn merge(self, right: Self, slots: &[Sample]) -> Self {
@@ -33,6 +40,8 @@ impl Bucket {
             high: choose(self.high, right.high, Ordering::Less),
             gap: self.gap.or(right.gap),
             last_gap: right.last_gap.or(self.last_gap),
+            stale: self.stale.or(right.stale),
+            last_stale: right.last_stale.or(self.last_stale),
         }
     }
 }
@@ -163,7 +172,8 @@ impl History {
         head.merge(tail, &self.slots)
     }
     /// Retain endpoints, extrema and discontinuities in chronological order.
-    /// At most seven samples per column. Use get for full-resolution inspection.
+    /// Keep first and last stale samples per column. At most eleven samples
+    /// including intervening gaps. Use get for full-resolution inspection.
     pub fn visible(&self, range: Domain, columns: usize) -> Vec<Sample> {
         let start = self.bound(range.min, false);
         let end = self.bound(range.max, true);
@@ -196,8 +206,10 @@ impl History {
             Some(self.slot(start)),
             bucket.low,
             bucket.high,
-            bucket.gap,
-            bucket.last_gap,
+            bucket.gap.map(slot_index),
+            bucket.last_gap.map(slot_index),
+            bucket.stale.map(slot_index),
+            bucket.last_stale.map(slot_index),
             Some(self.slot(end - 1)),
         ];
         let index = |slot: usize| (slot + self.slots.len() - self.first) % self.slots.len();
@@ -220,7 +232,9 @@ impl History {
         {
             return None;
         }
-        self.query(left + 1, right).gap.map(|i| self.slots[i])
+        self.query(left + 1, right)
+            .gap
+            .map(|i| self.slots[slot_index(i)])
     }
 }
 fn compare_numbers(left: Option<f64>, right: Option<f64>) -> Ordering {

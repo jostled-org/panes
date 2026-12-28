@@ -81,6 +81,26 @@ The host owns menu, drawer and dialog visibility. Wrap modal content in
 `Modal`, supply the `open` signal and clear it on dismissal. The native dialog
 contains focus and restores the opener when it is still mounted.
 
+### Composite keys
+
+`Control` maps key events to shared intents. Forward each event to
+`Choices::apply(event.intent, &event.text)`, `Tree::apply(event.intent)` or
+`Grid::apply(event.intent)` and publish the updated snapshot. If you match
+intents exhaustively, include the new `Intent::Navigate` variant.
+The [gallery model](examples/gallery/fixtures.rs) demonstrates this binding.
+
+| Control | Behavior |
+| --- | --- |
+| Tabs | Left and Right wrap past enabled tabs. Home and End move to the ends. Enter or Space activates the focused tab. |
+| Tree | Up and Down move among visible items. Right expands or enters a branch. Left collapses it or returns to its parent. Home and End move to the ends. |
+| Tree grid | Right expands a closed branch or advances a cell. Left returns to the first column before navigating the hierarchy. Up and Down keep the column where possible. Enter toggles a branch in its first cell. |
+| Grid | Arrows move by cell. Home and End move within a row. Control+Home and Control+End reach the dataset ends. Page keys move by a viewport. |
+| Combobox and commands | Up and Down navigate results, Enter commits and Escape cancels. The editor keeps focus, native caret keys and IME composition. |
+| Context menu | Up and Down wrap. Home and End reach the extremes. Enter or Space chooses. Escape dismisses. Mount the menu from a focused opener and unmount on choice or dismissal to restore focus. |
+
+Tabs, menus and grids use roving tabindex. Trees and editable lists expose the
+active item through `aria-activedescendant`. Key handling stays inside the control.
+
 ## Inspect charts
 
 Resolve a `panes_charts::Chart` in the `on_resize` callback or a reactive effect.
@@ -146,32 +166,32 @@ are listed below.
 | 07 | `choices` select | Catalog |
 | 08 | `tooltip` | Catalog |
 | 09 | `choices` sidebar | Catalog |
-| 10 | `choices` tabs | Catalog |
+| 10 | `choices` tabs | Roving focus and manual activation |
 | 11 | `dialog` and `Modal` | Focus containment and restoration |
 | 12 | `toast` | Catalog |
 | 13 | `badge` | Catalog |
 | 14 | `loading` | Catalog |
 | 15 | `empty` | Catalog |
 | 16 | `table` | Sort, filter, insert, full-width key |
-| 17 | `tree` | Named collapse button |
+| 17 | `tree` | Branch navigation, selection and named disclosure |
 | 18 | `details` | Catalog |
 | 19 | `progress` | Catalog |
 | 20 | `metric` | Linked chart inspection |
 | 21 | `choices` radio | Catalog |
 | 22 | `number` | Catalog |
 | 23 | `editor` password | No initial value |
-| 24 | `choices` combo box | Search and choose |
+| 24 | `choices` combo box | Search, IME, navigation, cancellation and commit |
 | 25 | `multi_select` | Catalog |
 | 26 | `date_time` | Day adjustment |
 | 27 | `slider` | Keyboard step |
 | 28 | `editor` multiline | Catalog |
 | 29 | `breadcrumbs` | Catalog |
-| 30 | `menu` | Catalog |
+| 30 | `menu` | Navigation, dismissal, activation and opener restoration |
 | 31 | `accordion` | Catalog |
-| 32 | `choices` commands | Catalog |
+| 32 | `choices` commands | Result navigation, cancellation and commit |
 | 33 | `drawer` | Catalog |
-| 34 | `grid` | Scroll, column resize and focus |
-| 35 | `tree` with columns | Catalog |
+| 34 | `grid` | Paging, column resize and focus across sorting and filtering |
+| 35 | `tree` with columns | Hierarchy and data column navigation |
 | 36 | `log` | Catalog |
 | 37 | `timeline` | Catalog |
 | 38 | `pagination` | Next page |
@@ -204,10 +224,10 @@ The build script reports gzipped WASM bytes for the whole demo.
 
 | Features | DOM elements | Grid ms | Stream ms | WASM memory bytes | Gzip bytes |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Layout | 41 | — | — | 1,179,648 | 260,311 |
-| Widgets | 560 | 0.20 | — | 6,225,920 | 486,259 |
-| Charts | 591 | — | 3.42 | 10,485,760 | 384,862 |
-| Both | 1,125 | 0.21 | 3.38 | 14,417,920 | 607,014 |
+| Layout | 41 | — | — | 1,179,648 | 260,404 |
+| Widgets | 531 | 0.24 | — | 7,274,496 | 575,358 |
+| Charts | 592 | — | 4.42 | 10,485,760 | 393,243 |
+| Both | 1,097 | 0.26 | 4.42 | 14,286,848 | 693,403 |
 
 The 100,000-row grid renders 10 rows and 51 descendant elements per page.
 The 640 × 230 plot renders 2,549 inspection targets from 65,536 samples in

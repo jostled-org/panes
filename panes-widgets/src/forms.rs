@@ -90,6 +90,13 @@ impl Widget {
     /// Select, sidebar, tabs, radio group, combobox or command palette.
     pub fn choices(key: Key, name: &str, list: &Choices<'_>) -> Self {
         let mut view = Self::choice_header(key, name, list);
+        let open = list.is_open();
+        view.composite = match list.mode() {
+            ChoiceMode::Tabs => Some(crate::Composite::Tabs),
+            ChoiceMode::ComboBox => Some(crate::Composite::ComboBox { open }),
+            ChoiceMode::Commands => Some(crate::Composite::Commands { open }),
+            _ => None,
+        };
         if !list.is_open() {
             return view;
         }

@@ -5,6 +5,8 @@ mod badge;
 mod checkbox;
 mod choices;
 mod collections;
+mod composite;
+pub use composite::{Composite, Motion};
 mod date;
 mod decimal;
 mod details;

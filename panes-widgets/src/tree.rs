@@ -33,6 +33,8 @@ pub struct Tree<'a> {
     cursor: Option<Key>,
     selected: Option<Key>,
     order: Option<(usize, Order)>,
+    grid: bool,
+    column: usize,
 }
 
 impl<'a> Tree<'a> {
@@ -58,6 +60,7 @@ impl<'a> Tree<'a> {
         self.selected = self.selected.filter(|key| parents.contains_key(key));
         self.parents = parents;
         self.children = children;
+        self.grid = nodes.iter().any(|node| node.row.cells.len() > 1);
         self.order_children();
         self.rebuild();
         Ok(())
@@ -89,6 +92,7 @@ impl<'a> Tree<'a> {
             return false;
         }
         self.cursor = Some(key);
+        self.column = self.column.min(self.last_column());
         true
     }
     pub fn toggle(&mut self, key: Key) -> bool {
@@ -132,6 +136,7 @@ impl<'a> Tree<'a> {
             candidate = self.parents.get(&key).copied().flatten();
         }
         self.cursor = self.visible.first().map(|n| n.row.key);
+        self.column = self.column.min(self.last_column());
     }
     pub fn navigate(&mut self, direction: Direction) -> Option<Key> {
         let key = self.cursor?;
@@ -149,6 +154,7 @@ impl<'a> Tree<'a> {
             Direction::Down => self.visible.get(index + 1).map(|n| n.row.key),
         };
         self.cursor = next.or(Some(key));
+        self.column = self.column.min(self.last_column());
         self.cursor
     }
 }
@@ -176,4 +182,80 @@ fn traversal<'a>(children: &Children<'a>, expanded: impl Fn(Key) -> bool) -> Vec
         }));
     }
     result
+}
+
+impl Tree<'_> {
+    pub fn is_grid(&self) -> bool {
+        self.grid
+    }
+    pub fn column(&self) -> usize {
+        self.column
+    }
+    fn last_column(&self) -> usize {
+        match self.visible.iter().find(|r| Some(r.row.key) == self.cursor) {
+            Some(node) => node.row.cells.len().saturating_sub(1),
+            None => 0,
+        }
+    }
+    pub fn apply(&mut self, intent: crate::Intent) -> Result<(), ControlError> {
+        use crate::Intent;
+        match intent {
+            Intent::Choose(key) if self.select(key) => Ok(()),
+            Intent::Expand(key) if self.has_children(key) && self.focus(key) => {
+                self.column = 0;
+                self.toggle(key);
+                Ok(())
+            }
+            Intent::Navigate { from, motion } => self.move_cursor(from, motion),
+            _ => Err(ControlError::InvalidValue),
+        }
+    }
+    fn move_cursor(
+        &mut self,
+        from: Option<(Key, usize)>,
+        motion: crate::Motion,
+    ) -> Result<(), ControlError> {
+        use crate::Motion;
+        if let Some((key, column)) = from {
+            self.focus_cell(key, column)?
+        }
+        let key = self.cursor.ok_or(ControlError::InvalidValue)?;
+        match motion {
+            Motion::Step(Direction::Left) if self.column > 0 => self.column -= 1,
+            Motion::Step(Direction::Right)
+                if self.grid
+                    && (self.column > 0 || self.expanded(key) || !self.has_children(key)) =>
+            {
+                self.column = (self.column + 1).min(self.last_column())
+            }
+            Motion::Step(direction) => {
+                self.navigate(direction);
+            }
+            Motion::Home if self.grid => self.column = 0,
+            Motion::End if self.grid => self.column = self.last_column(),
+            Motion::First | Motion::Home => {
+                let row = self.visible.first().ok_or(ControlError::InvalidValue)?;
+                self.focus_cell(row.row.key, 0)?;
+            }
+            Motion::Last | Motion::End => {
+                let row = self.visible.last().ok_or(ControlError::InvalidValue)?.row;
+                self.focus_cell(row.key, row.cells.len().saturating_sub(1))?;
+            }
+            _ => return Err(ControlError::InvalidValue),
+        }
+        Ok(())
+    }
+    fn focus_cell(&mut self, key: Key, column: usize) -> Result<(), ControlError> {
+        let row = self
+            .visible
+            .iter()
+            .find(|r| r.row.key == key)
+            .ok_or(ControlError::InvalidValue)?;
+        if column >= row.row.cells.len().max(1) {
+            return Err(ControlError::InvalidColumn);
+        }
+        self.cursor = Some(key);
+        self.column = column;
+        Ok(())
+    }
 }

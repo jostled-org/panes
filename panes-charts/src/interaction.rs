@@ -211,8 +211,9 @@ pub enum Item {
     Gauge,
 }
 impl Inspection {
+    /// Resolve each input against the current frame. A stable identity may
+    /// have a corrected value, label or position since the previous frame.
     pub fn route<'a>(&mut self, scene: &'a Scene, input: Input) -> Option<&'a Target> {
-        let before = *self;
         let id = match input {
             Input::Hover(p) => {
                 self.hovered = scene.hit(p).map(|t| t.id);
@@ -242,9 +243,6 @@ impl Inspection {
                 None
             }
         };
-        if before == *self {
-            return None;
-        }
         scene.find(id?)
     }
 }

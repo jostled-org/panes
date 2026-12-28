@@ -186,3 +186,51 @@ impl<'a> Choices<'a> {
         self.open = self.mode.persistent();
     }
 }
+
+impl Choices<'_> {
+    /// Apply an editor draft or a composite action. Only choosing commits a result.
+    pub fn apply(&mut self, intent: crate::Intent, text: &str) -> Result<(), ControlError> {
+        use crate::Intent;
+        match intent {
+            Intent::Edit => self.search(text),
+            Intent::Open if !self.open => self.open(),
+            Intent::Open | Intent::Dismiss => self.cancel(),
+            Intent::Choose(key) => {
+                self.choose(key).ok_or(ControlError::InvalidValue)?;
+            }
+            Intent::Navigate { from, motion } => self.move_cursor(from.map(|p| p.0), motion)?,
+            _ => return Err(ControlError::InvalidValue),
+        }
+        Ok(())
+    }
+    fn move_cursor(
+        &mut self,
+        from: Option<Key>,
+        motion: crate::Motion,
+    ) -> Result<(), ControlError> {
+        use crate::Motion;
+        match from {
+            Some(key) if !self.enabled(key) => return Err(ControlError::InvalidValue),
+            Some(key) => self.cursor = Some(key),
+            None => (),
+        }
+        let closed = !self.open;
+        match motion {
+            Motion::Step(Direction::Down) if closed => self.open(),
+            Motion::Step(Direction::Up) if closed => {
+                self.open();
+                self.cursor = self.last_enabled();
+            }
+            Motion::Step(direction) => {
+                self.step(direction);
+            }
+            Motion::Home => self.cursor = self.first(),
+            Motion::End => self.cursor = self.last_enabled(),
+            _ => return Err(ControlError::InvalidValue),
+        }
+        Ok(())
+    }
+    fn last_enabled(&self) -> Option<Key> {
+        self.matches().rev().find(|i| i.enabled).map(|i| i.key)
+    }
+}

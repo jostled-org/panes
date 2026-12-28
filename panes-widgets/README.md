@@ -319,5 +319,18 @@ a signed delta. An absent column means scroll by rows. A column means resize
 it by that many logical units. Redraw synchronously for focus restoration by
 row key. The binding supports wheel scrolling, Page Up and Page Down, dragging
 the right edge of a cell and Shift+Left or Shift+Right. Call the returned
-function on unmount. Preserve these identities and actions in the Leptos
-adapter tracked by #71, including when a focused row leaves the viewport.
+function on unmount.
+
+## Composite navigation
+
+Adapters translate platform keys into `Intent::Navigate { from, motion }`.
+`from` identifies the focused row key and zero-based data column. Use
+`None` to start from the model cursor. Navigation keeps focus separate from
+selection. Use `Widget::active_cell` to expose the new focus and
+`Widget::activate_cursor` for its default action.
+
+Pass the intent to `Grid::apply` or `Tree::apply`. Pass both the intent and
+draft text to `Choices::apply`. Publish a new widget snapshot after applying
+the action. Handle a command's `Intent::Choose(key)` in the application.
+The [Leptos adapter](../panes-leptos/README.md) manages browser focus and
+accessibility attributes for these operations.

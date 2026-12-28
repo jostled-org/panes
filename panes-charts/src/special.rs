@@ -102,19 +102,20 @@ impl Scene {
         c: &Chart<'_>,
         data: &Data<'_>,
         labels: &impl Labels,
-    ) -> Result<(), ChartError> {
-        let total = data
+    ) -> Result<bool, ChartError> {
+        let (total, measured) = data
             .rows
             .iter()
             .flat_map(|r| &r.entries)
-            .try_fold(0., |sum, p| match p.end {
+            .filter(|p| p.value.number().is_some())
+            .try_fold((0., false), |(sum, _), p| match p.end {
                 v if v < 0. => Err(ChartError::NegativeWeight(v)),
-                v => Ok(sum + v),
+                v => Ok((sum + v, true)),
             })?;
         if !total.is_finite() {
             return Err(ChartError::Domain(0., total));
         }
-        if total == 0. {
+        if total == 0. && measured {
             self.summary.push_str(" · Zero total");
             self.label(
                 Point::new(self.plot.x, self.plot.center().1),
@@ -135,13 +136,15 @@ impl Scene {
             let end = start + TAU * fraction as f32;
             let color = self.theme.color(s.id.wrapping_add(p.x as u64));
             let (anchor, zone) = self.slice(start, end, color);
-            let description = format!(
-                "{} · {} · {} ({:.2}%)",
+            let mut description = format!(
+                "{} · {} · {}",
                 s.name,
                 c.label(p.x, labels),
-                c.describe(p.value, labels),
-                fraction * 100.
+                c.describe(p.value, labels)
             );
+            if p.value.number().is_some() && total > 0. {
+                write!(description, " ({:.2}%)", fraction * 100.).ok();
+            }
             self.add(Target {
                 id: Item::Sample(s.id, p.x),
                 anchor,
@@ -152,7 +155,7 @@ impl Scene {
             });
             start = end;
         }
-        Ok(())
+        Ok(measured)
     }
     fn slice(&mut self, start: f32, end: f32, color: Color) -> (Point, Zone) {
         let r = self.plot;

@@ -16,3 +16,7 @@
 .pl-modal{background:var(--pl-bg);color:var(--pl-ink);border:1px solid var(--pl-grid);border-radius:12px}
 .pl-modal::backdrop{background:#0009}
 @media(prefers-reduced-motion:reduce){.pl-control *,.pl-chart *{animation:none!important;transition:none!important}}
+.pl-control[role=tablist]{flex-direction:row}
+.pl-control:focus .pl-active,.pl-control [role=option][aria-selected=true]{outline:2px solid var(--pl-accent);outline-offset:-2px}
+.pl-control [role=option]{display:block}
+.pl-control .pl-cell>button.pl-disclosure{width:2em}
