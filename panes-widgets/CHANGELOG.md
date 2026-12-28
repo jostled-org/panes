@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/jostled-org/panes/compare/panes-widgets-v0.2.0...panes-widgets-v0.3.0) - 2026-12-28
+
+### Added
+
+- *(panes-widgets)* [**breaking**] style native rows, add images and clamp labels
+
 ### Added
 
 - [**breaking**] Add `TextFlow::Clamp(n)` for captions with a line limit. Exhaustive matches on `TextFlow` need a new arm.
