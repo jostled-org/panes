@@ -9,7 +9,7 @@ You keep rebuilding the same pane manager in every app: split views, stacks, das
 
 **panes** is a pane layout and runtime engine. It computes panel rectangles without rendering them, so the same layout logic can power ratatui, egui, the browser, canvas, wasm, or your own renderer.
 
-Describe panels in rows, columns, grids, and tiling presets. panes solves the geometry via Taffy, tracks runtime state like focus and mutations, and hands back a map of `PanelId -> Rect`. No widget system. No renderer lock-in.
+Describe panels in rows, columns, grids, and tiling presets. panes solves the geometry via Taffy, tracks runtime state like focus and mutations, and hands back a map of `PanelId -> Rect`. The core has no widget or renderer dependencies.
 
 Use it when you need more than static flexbox: split-pane apps, IDE-like shells, dashboards, game HUDs, TUI workspaces, or any UI where panels are added, removed, resized, focused, or restored from snapshots.
 
@@ -115,6 +115,8 @@ Choose an adapter for your renderer.
 | [`panes-femtovg`](https://github.com/jostled-org/panes/tree/main/panes-femtovg) | FemtoVG | `&panes::Rect` with local coordinates and scoped clipping |
 | [`panes-css`](https://crates.io/crates/panes-css) | Browser | CSS declarations (browser solves layout) |
 | [`panes-wasm`](https://crates.io/crates/panes-wasm) | Canvas/JS | `WasmRect` (f64) |
+
+[`panes-widgets`](https://github.com/jostled-org/panes/tree/main/panes-widgets) shares control behavior, focus and accessibility data across browser and native hosts. Its 39 examples range from labels and text editing to a virtualized grid and streaming log. Disable default features to use it without FemtoVG.
 
 See the [demo app](https://github.com/jostled-org/p3-demo) for a working ratatui example, or try the [live wasm demo](https://jostled-org.github.io/p3-demo/wasm/).
 

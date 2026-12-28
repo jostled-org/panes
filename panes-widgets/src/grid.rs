@@ -1,0 +1,125 @@
+use crate::{ControlError, Direction, Key, Row, window};
+use std::collections::BTreeMap;
+
+/// A keyed row index. Only the visible slice is visited during scrolling.
+pub struct Grid<'a> {
+    rows: Vec<Row<'a>>,
+    positions: BTreeMap<Key, usize>,
+    widths: Box<[f32]>,
+    first: usize,
+    capacity: usize,
+    cursor: Option<Key>,
+    column: usize,
+    selected: Option<Key>,
+}
+impl<'a> Grid<'a> {
+    pub fn new(rows: &[Row<'a>], widths: &[f32]) -> Result<Self, ControlError> {
+        if widths.is_empty() || widths.iter().any(|w| !w.is_finite() || *w <= 0.) {
+            return Err(ControlError::InvalidColumn);
+        }
+        let mut grid = Self {
+            rows: Vec::new(),
+            positions: BTreeMap::new(),
+            widths: widths.into(),
+            first: 0,
+            capacity: 0,
+            cursor: None,
+            column: 0,
+            selected: None,
+        };
+        grid.refresh(rows)?;
+        Ok(grid)
+    }
+    pub fn refresh(&mut self, rows: &[Row<'a>]) -> Result<(), ControlError> {
+        let positions: BTreeMap<_, _> = rows.iter().enumerate().map(|(i, r)| (r.key, i)).collect();
+        if positions.len() != rows.len() {
+            return Err(ControlError::DuplicateKey);
+        }
+        let reveal = self.window().iter().any(|r| Some(r.key) == self.cursor);
+        let anchor = self
+            .rows
+            .get(self.first)
+            .and_then(|r| positions.get(&r.key));
+        if let Some(&index) = anchor {
+            self.first = index;
+        }
+        self.first = window(rows.len(), self.first, self.capacity).start;
+        self.rows.clear();
+        self.rows.extend_from_slice(rows);
+        self.positions = positions;
+        self.selected = self.selected.filter(|key| self.positions.contains_key(key));
+        self.cursor = self.cursor.filter(|key| self.positions.contains_key(key));
+        if let Some(key) = self.cursor.filter(|_| reveal) {
+            self.focus(key);
+        }
+        Ok(())
+    }
+    pub fn scroll(&mut self, first: usize, height: f32, row_height: f32) {
+        self.capacity = match row_height > 0. && height.is_finite() {
+            true => (height / row_height).ceil() as usize,
+            false => 0,
+        };
+        self.first = window(self.rows.len(), first, self.capacity).start;
+    }
+    pub fn window(&self) -> &[Row<'a>] {
+        &self.rows[window(self.rows.len(), self.first, self.capacity)]
+    }
+    pub fn widths(&self) -> &[f32] {
+        &self.widths
+    }
+    pub fn resize_column(&mut self, column: usize, width: f32) -> Result<(), ControlError> {
+        if !width.is_finite() || width <= 0. {
+            return Err(ControlError::InvalidColumn);
+        }
+        *self
+            .widths
+            .get_mut(column)
+            .ok_or(ControlError::InvalidColumn)? = width;
+        Ok(())
+    }
+    pub fn selected(&self) -> Option<Key> {
+        self.selected
+    }
+    pub fn select(&mut self, key: Key) -> bool {
+        if !self.positions.contains_key(&key) {
+            return false;
+        }
+        self.selected = Some(key);
+        true
+    }
+    pub fn focused(&self) -> Option<Key> {
+        self.cursor
+    }
+    pub fn focused_cell(&self) -> Option<(Key, usize)> {
+        self.cursor.map(|key| (key, self.column))
+    }
+    pub fn focus(&mut self, key: Key) -> bool {
+        let index = match self.positions.get(&key) {
+            Some(&i) => i,
+            None => return false,
+        };
+        self.cursor = Some(key);
+        let earliest = index.saturating_sub(self.capacity.saturating_sub(1));
+        self.first = self.first.clamp(earliest, index);
+        true
+    }
+    pub fn navigate(&mut self, direction: Direction) -> Option<Key> {
+        let current = self.cursor.and_then(|key| self.positions.get(&key));
+        let next = match (current, direction) {
+            (None, _) => self.first,
+            (Some(i), Direction::Up) => i.saturating_sub(1),
+            (Some(i), Direction::Down) => (i + 1).min(self.rows.len() - 1),
+            (Some(i), Direction::Left) => {
+                self.column = self.column.saturating_sub(1);
+                *i
+            }
+            (Some(i), Direction::Right) => {
+                self.column = (self.column + 1).min(self.widths.len() - 1);
+                *i
+            }
+        };
+        let key = self.rows.get(next)?.key;
+        self.focus(key);
+        Some(key)
+    }
+}

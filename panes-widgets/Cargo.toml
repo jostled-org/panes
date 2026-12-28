@@ -1,0 +1,50 @@
+[package]
+name = "panes-widgets"
+version = "0.1.0"
+edition = "2024"
+description = "Shared control behavior and FemtoVG drawing for panes layouts"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/jostled-org/panes"
+keywords = ["layout", "femtovg", "widgets", "gui"]
+categories = ["gui"]
+
+[features]
+default = ["femtovg"]
+femtovg = ["dep:femtovg", "dep:palette-core", "dep:panes-femtovg"]
+
+[dependencies]
+thiserror = "2"
+time = { version = "0.3.55", default-features = false, features = ["parsing"] }
+panes = { version = "0.25", path = ".." }
+panes-femtovg = { version = "0.1.1", path = "../panes-femtovg", optional = true }
+femtovg = { version = "0.29.1", default-features = false, features = ["textlayout"], optional = true }
+palette-core = { version = "0.16.1", default-features = false, features = ["femtovg"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+wasm-bindgen = "0.2"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+stats_alloc = "0.1"
+femtovg = { version = "0.29.1", default-features = false, features = ["wgpu"] }
+wgpu = { version = "31.0.1", default-features = false, features = ["std", "vulkan", "metal", "gles", "dx12"] }
+pollster = "1"
+
+[[example]]
+name = "gallery"
+required-features = ["femtovg"]
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "frames"
+required-features = ["femtovg"]
+harness = false
+
+[[example]]
+name = "dashboard"
+required-features = ["femtovg"]
+
+[[example]]
+name = "browser"
+crate-type = ["cdylib"]

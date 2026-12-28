@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panes · Control gallery</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><strong><i aria-hidden="true"></i>Panes</strong><a href="#catalog">39 controls ↓</a></header>
+<main>
+  <section id="demo" aria-labelledby="title">
+    <div class="heading"><h1 id="title">Station latency</h1><button id="update">Update readings</button></div>
+    <label for="filter">Filter stations</label>
+    <input id="filter" type="search" data-key="1" autocomplete="off" placeholder="Search by name or latency">
+    <div id="rows" role="group" aria-label="Stations"></div>
+    <p id="empty" role="status" hidden>No matching results</p>
+    <p id="trace" role="status"></p>
+    <dialog aria-labelledby="station">
+      <h2 id="station"></h2>
+      <p>Round-trip latency</p>
+      <output id="metric" aria-live="polite"></output>
+      <button data-key="90" id="close" autofocus>Close details</button>
+      <button data-key="91" id="refresh">Update readings</button>
+    </dialog>
+  </section>
+  <section id="catalog">
+    <h2>Control gallery</h2>
+    <p>Choose an example to switch between its two states.</p>
+    <div id="samples"></div>
+  </section>
+  <noscript>This gallery runs the Panes controls in WebAssembly. Enable JavaScript to use it.</noscript>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

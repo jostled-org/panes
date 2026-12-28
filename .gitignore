@@ -12,3 +12,13 @@ docs/**
 !docs/GUIDE.md
 !docs/UPGRADING-0.19.md
 !docs/UPGRADING-0.23.md
+
+# Headless widget gallery
+/gallery.ppm
+/panes-widgets/gallery.ppm
+/filtered.ppm
+/details.ppm
+/restored.ppm
+/panes-widgets/filtered.ppm
+/panes-widgets/details.ppm
+/panes-widgets/restored.ppm

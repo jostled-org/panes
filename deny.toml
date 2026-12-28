@@ -1,5 +1,10 @@
 [advisories]
-ignore = []
+# FemtoVG 0.29.1 requires both crates for textlayout. Remove each
+# exception when upstream replaces the corresponding dependency.
+ignore = [
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser is unmaintained and required by FemtoVG and rustybuzz" },
+    { id = "RUSTSEC-2026-0206", reason = "rustybuzz is unmaintained and required by FemtoVG textlayout" },
+]
 
 [licenses]
 # The test-only wgpu Vulkan backend uses libloading via ash.
