@@ -116,7 +116,7 @@ Choose an adapter for your renderer.
 | [`panes-css`](https://crates.io/crates/panes-css) | Browser | CSS declarations (browser solves layout) |
 | [`panes-wasm`](https://crates.io/crates/panes-wasm) | Canvas/JS | `WasmRect` (f64) |
 
-[`panes-widgets`](https://github.com/jostled-org/panes/tree/main/panes-widgets) shares control behavior, focus and accessibility data across browser and native hosts. Its 39 examples range from labels and text editing to a virtualized grid and streaming log. Disable default features to use it without FemtoVG.
+[`panes-widgets`](https://github.com/jostled-org/panes/tree/main/panes-widgets) renders the same 39 control definitions through FemtoVG, Ratatui, egui, CSS or WASM. Select the integrations with Cargo features. The web integrations share accessible HTML and use either CSS layout or positions resolved in Rust. Disable default features to use widgets without FemtoVG.
 
 See the [demo app](https://github.com/jostled-org/p3-demo) for a working ratatui example, or try the [live wasm demo](https://jostled-org.github.io/p3-demo/wasm/).
 

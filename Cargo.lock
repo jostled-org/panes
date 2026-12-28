@@ -1251,11 +1251,17 @@ dependencies = [
 name = "panes-widgets"
 version = "0.1.0"
 dependencies = [
+ "egui",
  "femtovg",
  "palette-core",
  "panes",
+ "panes-css",
+ "panes-egui",
  "panes-femtovg",
+ "panes-ratatui",
+ "panes-wasm",
  "pollster",
+ "ratatui",
  "stats_alloc",
  "thiserror",
  "time",
@@ -1859,6 +1865,7 @@ dependencies = [
  "deranged",
  "num-conv",
  "powerfmt",
+ "serde_core",
  "time-core",
  "time-macros",
 ]

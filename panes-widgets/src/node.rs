@@ -130,6 +130,7 @@ pub struct Node<'a> {
     pub expanded: Option<bool>,
     pub layer: Option<Key>,
     value: Option<&'a str>,
+    composite: bool,
 }
 
 impl<'a> Node<'a> {
@@ -144,6 +145,7 @@ impl<'a> Node<'a> {
             expanded: None,
             layer: None,
             value: None,
+            composite: false,
         }
     }
     pub fn inside(mut self, key: Key) -> Self {
@@ -171,12 +173,17 @@ impl<'a> Node<'a> {
     }
     pub fn actions(&self) -> &'static [Operation] {
         match self.state {
+            State::Ready | State::Invalid if self.composite => &[Operation::Activate],
             State::Ready | State::Invalid => self.kind.operations(),
             _ => &[],
         }
     }
     pub(crate) fn kind_is_passive(&self) -> bool {
-        self.kind.operations().is_empty()
+        !self.composite && self.kind.operations().is_empty()
+    }
+    pub(crate) fn composite(mut self) -> Self {
+        self.composite = true;
+        self
     }
     pub fn focusable(&self) -> bool {
         self.kind != Kind::Dialog

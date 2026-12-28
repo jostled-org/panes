@@ -92,3 +92,41 @@ fn dashboard_separates_modal_from_rows_and_draws_a_station_heading() -> Result<(
     assert!((37..48).any(|y| (180..460).any(|x| pixel(&frame, x, y)[0] > 120)));
     Ok(())
 }
+
+#[path = "../examples/shared/widgets.rs"]
+pub mod widgets;
+
+#[test]
+fn metal_or_vulkan_renders_each_control_within_its_clip() -> Result<(), preview::Failure> {
+    let controls = widgets::gallery().unwrap();
+    for batch in controls.chunks(4) {
+        let frame = preview::render_with(|canvas| {
+            canvas.set_size(640, 240, 1.);
+            canvas.clear_rect(0, 0, 640, 240, femtovg::Color::rgb(0, 0, 0));
+            let face = panes_widgets::Typeface::load(canvas, FONT, 1.)?;
+            for (index, control) in batch.iter().enumerate() {
+                let area = sample_area(index);
+                control.draw(canvas, area, face, &panes_widgets::Skin::dark())?;
+            }
+            Ok(())
+        })?;
+        for (index, control) in batch.iter().enumerate() {
+            let area = sample_area(index);
+            let left = area.x as usize;
+            let top = area.y as usize;
+            let has_text =
+                (top..top + 112).any(|y| (left..left + 312).any(|x| pixel(&frame, x, y)[1] > 100));
+            assert!(has_text, "{} rendered no foreground", control.name);
+            assert_eq!(pixel(&frame, left - 1, top + 50), [0, 0, 0]);
+        }
+    }
+    Ok(())
+}
+fn sample_area(index: usize) -> Rect {
+    Rect {
+        x: (index % 2 * 320 + 4) as f32,
+        y: (index / 2 * 120 + 4) as f32,
+        w: 312.,
+        h: 112.,
+    }
+}

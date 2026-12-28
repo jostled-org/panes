@@ -1,0 +1,35 @@
+[data-widget] {
+  --pw-ink: light-dark(#142a35,#ebf1f6);
+  --pw-fill: light-dark(#f1f6f6,#183347);
+  --pw-accent: light-dark(#006650,#9ff6ce);
+  color:var(--pw-ink); display:flex; flex-direction:column;
+  height:100%; gap:.3em; font:inherit; min-width:0; overflow:auto;
+}
+[data-widget] .pw-row {display:flex;flex:1 0 auto;gap:.25em;align-items:stretch}
+[data-widget] .pw-cell {display:flex;flex:1 1 0;align-items:center;gap:.45em;min-width:0;overflow-wrap:anywhere}
+[data-widget] :is(button,input,textarea,progress) {accent-color:var(--pw-accent);font:inherit;color:inherit;min-width:0}
+[data-widget] :is(button,textarea,input[type=text],input[type=password]) {
+  width:100%;box-sizing:border-box;background:var(--pw-fill);border:1px solid color-mix(in srgb,currentColor 22%,transparent);
+  padding:.45em .55em;border-radius:.42em
+}
+[data-widget] :is(button,label) {cursor:pointer}
+[data-widget] button:hover,[data-widget] [data-selected=true] button {background:var(--pw-accent);color:var(--pw-fill)}
+[data-widget] :focus-visible {outline:2px solid var(--pw-accent);outline-offset:-2px}
+[data-widget] :disabled {opacity:.55;cursor:default}
+[data-widget] label {display:flex;align-items:center;gap:.5em;font:inherit;margin:0}
+[data-widget] :is(input[type=checkbox],input[type=radio]) {margin:0;width:1em;height:1em;padding:0}
+[data-widget] input[role=switch] {appearance:none;width:2.2em;height:1.3em;background:gray;border-radius:1em;border:0;padding:.2em}
+[data-widget] input[role=switch]::before {content:"";display:block;width:.9em;height:.9em;background:white;border-radius:50%}
+[data-widget] input[role=switch]:checked {background:#008361}
+[data-widget] input[role=switch]:checked::before {transform:translateX(.9em)}
+[data-widget] :is(input[type=range],progress) {flex:1;width:0;padding:0}
+[data-widget] [aria-expanded]::before {content:"▸ ";font-weight:bold}
+[data-widget] [aria-expanded=true]::before {content:"▾ "}
+[data-widget] output {font:inherit;font-variant-numeric:tabular-nums;margin:0}
+[data-widget] .pw-metric {font-size:1.35em;font-weight:650}
+[data-widget] .pw-badge {background:var(--pw-fill);border-radius:1em;padding:.2em .7em}
+[data-widget] .pw-spinner {width:1em;height:1em;border:.2em solid var(--pw-fill);border-top-color:var(--pw-accent);border-radius:50%}
+[data-widget] .pw-cell>span:only-child {width:100%;white-space:pre-wrap}
+[data-widget] :is([data-tone=Success],[data-tone=Accent]) {color:var(--pw-accent)}
+[data-widget] [data-tone=Warning] {color:light-dark(#845506,#ffd782)}
+[data-widget] [data-tone=Error],[data-widget][aria-invalid=true] {color:light-dark(#a22130,#ffaaaa)}

@@ -4,6 +4,7 @@ mod action;
 mod badge;
 mod checkbox;
 mod choices;
+mod collections;
 mod date;
 mod details;
 mod editor;
@@ -12,10 +13,12 @@ mod filter;
 mod fit;
 mod fitting;
 mod focus;
+mod forms;
 mod grid;
 mod label;
 mod log;
 mod menu;
+mod messages;
 mod metric;
 mod navigation;
 mod node;
@@ -23,6 +26,7 @@ mod overlay;
 mod pagination;
 #[cfg(feature = "femtovg")]
 mod paint;
+mod parts;
 mod progress;
 mod scale;
 mod selection;
@@ -36,7 +40,10 @@ mod toasts;
 mod toggle;
 mod tooltip;
 mod tree;
+mod widget;
 mod window;
+pub use parts::{Mark, Part};
+pub use widget::{Intent, Widget};
 
 pub use action::{Action, Role};
 pub use badge::{Badge, Tone};
@@ -75,3 +82,28 @@ pub use toggle::Toggle;
 pub use tooltip::Tooltip;
 pub use tree::{Branch, Tree, TreeRow};
 pub use window::window;
+
+#[cfg(feature = "ratatui")]
+mod terminal;
+#[cfg(feature = "ratatui")]
+pub use terminal::render_terminal;
+#[cfg(feature = "egui")]
+mod immediate;
+#[cfg(feature = "egui")]
+pub use immediate::{EguiEvent, render_egui};
+#[cfg(feature = "femtovg")]
+mod canvas;
+#[cfg(feature = "femtovg")]
+pub use canvas::render_canvas;
+#[cfg(any(feature = "css", feature = "wasm"))]
+mod html;
+#[cfg(any(feature = "css", feature = "wasm"))]
+pub use html::{WIDGET_CSS, WIDGET_JS};
+#[cfg(feature = "css")]
+mod css;
+#[cfg(feature = "css")]
+pub use css::render_css;
+#[cfg(feature = "wasm")]
+mod wasm;
+#[cfg(feature = "wasm")]
+pub use wasm::render_wasm;

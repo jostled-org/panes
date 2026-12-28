@@ -66,6 +66,9 @@ pub struct Choices<'a> {
 }
 
 impl<'a> Choices<'a> {
+    pub fn mode(&self) -> ChoiceMode {
+        self.mode
+    }
     pub fn new(
         mode: ChoiceMode,
         items: &'a [Item<'a>],

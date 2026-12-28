@@ -35,6 +35,13 @@ pub struct Slider {
     value: i64,
 }
 impl Slider {
+    pub fn scale(&self) -> Scale {
+        self.scale
+    }
+    pub fn set(&mut self, value: i64) -> Result<Option<i64>, ControlError> {
+        self.scale.validate(value)?;
+        Ok(self.update(value))
+    }
     pub fn new(scale: Scale, value: i64) -> Result<Self, ControlError> {
         Ok(Self {
             scale,

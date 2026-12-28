@@ -1,0 +1,157 @@
+use crate::{Alignment, Checkbox, Mark, Part, State, Tone, Widget};
+use panes::PanelId;
+use panes_ratatui::TerminalFrame;
+use ratatui::{
+    buffer::Buffer,
+    layout::{Alignment as Align, Rect},
+    style::{Color, Modifier, Style},
+    widgets::{Clear, Paragraph, Widget as Draw, Wrap},
+};
+
+/// Draw controls in resolved terminal panels. A single &Widget also implements Ratatui's Widget.
+pub fn render_terminal<'a>(
+    frame: &TerminalFrame<'_>,
+    buffer: &mut Buffer,
+    mut lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
+) {
+    for panel in frame.panels() {
+        if let Some(view) = lookup(panel.id) {
+            view.render(panel.rect, buffer);
+        }
+    }
+}
+
+fn logical(area: Rect) -> panes::Rect {
+    panes::Rect {
+        x: area.x.into(),
+        y: area.y.into(),
+        w: area.width.into(),
+        h: area.height.into(),
+    }
+}
+impl Widget {
+    /// Terminal events use absolute cell coordinates, including the buffer origin.
+    pub fn terminal_input(&self, area: Rect, input: crate::Input) -> Option<crate::Intent> {
+        let area = logical(area);
+        let (column, row) = match input {
+            crate::Input::Touch(x, y) | crate::Input::Pointer(x, y) => (x, y),
+            _ => return self.input(area, input),
+        };
+        let (rect, part) = self
+            .layout(area)
+            .map(|(bounds, part)| (logical(quantize(bounds)), part))
+            .find(|(bounds, _)| bounds.contains(column, row))?;
+        match self.intent(part)? {
+            crate::Intent::Set(_) => {
+                let track = panes::Rect {
+                    w: (rect.w - part.text.len() as f32 - 2.).max(0.),
+                    ..rect
+                };
+                self.slider_model()?
+                    .drag(track, column)
+                    .map(crate::Intent::Set)
+            }
+            intent => Some(intent),
+        }
+    }
+}
+fn quantize(area: panes::Rect) -> Rect {
+    let left = area.x.round() as u16;
+    let top = area.y.round() as u16;
+    Rect::new(
+        left,
+        top,
+        ((area.x + area.w).round() as u16).saturating_sub(left),
+        ((area.y + area.h).round() as u16).saturating_sub(top),
+    )
+}
+
+impl Draw for &Widget {
+    fn render(self, area: Rect, buffer: &mut Buffer) {
+        let clip = area.intersection(buffer.area);
+        Clear.render(clip, buffer);
+        let cursor = self.cursor();
+        for (index, (bounds, part)) in self.layout(logical(area)).enumerate() {
+            let rect = quantize(bounds).intersection(clip);
+            let focused = self.focused && cursor == Some(index);
+            paint(buffer, rect, part, style(self.state, part, focused));
+        }
+    }
+}
+fn style(state: State, part: &Part, focused: bool) -> Style {
+    let color = match (state, part.tone) {
+        (State::Disabled | State::Busy, _) => Color::DarkGray,
+        (State::Invalid, _) | (_, Tone::Error) => Color::LightRed,
+        _ if part.disabled => Color::DarkGray,
+        (_, Tone::Accent) => Color::Cyan,
+        (_, Tone::Success) => Color::Green,
+        (_, Tone::Warning) => Color::Yellow,
+        _ => Color::Reset,
+    };
+    let base = Style::default().fg(color);
+    match part.mark {
+        _ if focused => base.add_modifier(Modifier::REVERSED | Modifier::BOLD),
+        _ if part.selected => base.fg(Color::Cyan).add_modifier(Modifier::UNDERLINED),
+        Mark::Heading | Mark::Badge | Mark::Metric => base.add_modifier(Modifier::BOLD),
+        Mark::Link | Mark::Tab => base.add_modifier(Modifier::UNDERLINED),
+        _ => base,
+    }
+}
+fn paint(buffer: &mut Buffer, rect: Rect, part: &Part, style: Style) {
+    if rect.is_empty() {
+        return;
+    }
+    let align = match part.mark {
+        Mark::Text(Alignment::End) => Align::Right,
+        Mark::Text(Alignment::Center) | Mark::Button | Mark::Icon | Mark::Tab => Align::Center,
+        _ => Align::Left,
+    };
+    let text = display(part, usize::from(rect.width));
+    let mut paragraph = Paragraph::new(text).style(style).alignment(align);
+    if matches!(part.mark, Mark::Multiline | Mark::Text(_)) {
+        paragraph = paragraph.wrap(Wrap { trim: false });
+    }
+    paragraph.render(rect, buffer);
+}
+fn display(part: &Part, width: usize) -> String {
+    let text = &part.text;
+    match part.mark {
+        Mark::Check(Checkbox::Mixed) => format!("[-] {text}"),
+        Mark::Check(Checkbox::Checked) => format!("[x] {text}"),
+        Mark::Check(Checkbox::Unchecked) => format!("[ ] {text}"),
+        Mark::Radio(true) => format!("(*) {text}"),
+        Mark::Radio(false) => format!("( ) {text}"),
+        Mark::Switch(true) => format!("[ ON] {text}"),
+        Mark::Switch(false) => format!("[OFF] {text}"),
+        Mark::Disclosure(true) => format!("{}▾ {text}", " ".repeat(part.depth.min(width))),
+        Mark::Disclosure(false) => format!("{}▸ {text}", " ".repeat(part.depth.min(width))),
+        Mark::Button | Mark::Icon => format!("[ {text} ]"),
+        Mark::Badge => format!("◆ {text}"),
+        Mark::Field | Mark::Password | Mark::Number | Mark::Date => format!("│ {text}"),
+        Mark::Slider(..) | Mark::Progress(Some(_)) => bar(part, width),
+        Mark::Loading(phase) => {
+            format!("{} {text}", ["◐", "◓", "◑", "◒"][(phase * 4.) as usize % 4])
+        }
+        Mark::Progress(None) => format!("… {text}"),
+        Mark::Tab if part.selected => format!("▸ {text}"),
+        _ => text.to_string(),
+    }
+}
+fn bar(part: &Part, width: usize) -> String {
+    let space = width.saturating_sub(part.text.len() + 2);
+    let fraction = match part.fraction() {
+        Some(f) => f,
+        None => return part.text.to_string(),
+    };
+    let filled = (space as f32 * fraction).round() as usize;
+    let marker = match part.mark {
+        Mark::Slider(..) => "●",
+        _ => "▏",
+    };
+    format!(
+        "{}{marker}{} {}",
+        "━".repeat(filled),
+        "─".repeat(space.saturating_sub(filled)),
+        part.text
+    )
+}

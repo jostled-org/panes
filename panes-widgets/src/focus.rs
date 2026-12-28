@@ -218,7 +218,11 @@ pub(crate) fn adjacent(mut keys: impl Iterator<Item = Key>, current: Option<Key>
         .or(Some(first))
 }
 
-fn distance((x, y): (f32, f32), (tx, ty): (f32, f32), direction: Direction) -> Option<f32> {
+pub(crate) fn distance(
+    (x, y): (f32, f32),
+    (tx, ty): (f32, f32),
+    direction: Direction,
+) -> Option<f32> {
     let (dx, dy) = (tx - x, ty - y);
     let (forward, side) = match direction {
         Direction::Right => (dx, dy),

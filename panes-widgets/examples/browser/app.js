@@ -1,4 +1,4 @@
-import init, { Stations, samples } from './browser.js'
+import init, { Stations, Gallery } from './browser.js'
 
 await init()
 const board = new Stations()
@@ -101,22 +101,70 @@ new ResizeObserver(([entry]) => {
   board.resize(entry.contentRect.width, Math.max(innerHeight, 320), scale)
 }).observe(get('demo'))
 
-const start = samples(false)
-const end = samples(true)
-for (let index = 0; index < start.length; index += 2) {
-  const button = document.createElement('button')
-  const name = document.createElement('small')
-  const output = document.createElement('span')
-  name.textContent = String(index / 2 + 1).padStart(2, '0') + '  ' + start[index]
-  output.textContent = start[index + 1]
-  button.setAttribute('aria-pressed', 'false')
-  button.onclick = () => {
-    const next = button.getAttribute('aria-pressed') !== 'true'
-    button.setAttribute('aria-pressed', String(next))
-    output.textContent = (next ? end : start)[index + 1]
-  }
-  button.append(name, output)
-  get('samples').append(button)
+import { bindWidgets } from './widgets.js'
+
+const gallery = new Gallery()
+const styles = document.createElement('style')
+styles.textContent = gallery.styles()
+document.head.append(styles)
+const previews = new Map()
+const positioned = () => get('layout').value === 'wasm'
+
+function drawSample(key) {
+  const preview = previews.get(key)
+  preview.innerHTML = gallery.markup(key, preview.clientWidth, positioned())
+  const panel = preview.querySelector('[data-panel]')
+  preview.style.height = panel?.style.height ?? ''
 }
+
+function drawSamples() {
+  for (const key of previews.keys()) drawSample(key)
+}
+
+function sampleAction(id, index, value, target) {
+  const key = Number(id)
+  if (target.type === 'password') return
+  try {
+    const intent = gallery.send(key, index, value)
+    get('event').textContent = previews.get(key).previousElementSibling.textContent + ' · ' + intent
+    target.removeAttribute('aria-invalid')
+    if (intent === 'Dismiss') return dismissSample(key)
+    if (target.type === 'range' || (intent === 'Edit' && ![24,32].includes(key))) return
+    const caret = target.selectionStart
+    drawSample(key)
+    const next = previews.get(key).querySelector('[data-part="' + index + '"]')
+    next?.focus({preventScroll:true})
+    if (caret != null) next?.setSelectionRange(caret,caret)
+  } catch (error) {
+    target.setAttribute('aria-invalid','true')
+    get('event').textContent = String(error)
+  }
+}
+
+function dismissSample(key) {
+  const reopen = document.createElement('button')
+  reopen.textContent = 'Show again'
+  reopen.onclick = () => drawSample(key)
+  previews.get(key).replaceChildren(reopen)
+  reopen.focus({preventScroll:true})
+}
+
+gallery.names().forEach((name, index) => {
+  const key = index + 1
+  const card = document.createElement('article')
+  const title = document.createElement('h3')
+  const preview = document.createElement('div')
+  preview.className = 'preview'
+  title.textContent = String(key).padStart(2,'0') + '  ' + name
+  card.append(title, preview)
+  get('samples').append(card)
+  previews.set(key, preview)
+})
+drawSamples()
+bindWidgets(get('samples'),sampleAction)
+get('layout').onchange = drawSamples
+window.addEventListener('resize', () => {
+  if (positioned()) drawSamples()
+})
 renderRows()
 if (location.hash !== '#catalog') filter.focus({preventScroll: true})

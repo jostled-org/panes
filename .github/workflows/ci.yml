@@ -50,7 +50,7 @@ jobs:
           shared=$(cargo tree --locked -p panes-widgets --no-default-features -e normal,build \
             --prefix none --format '{p}')
           [[ $'\n'"$shared" == *$'\npanes '* ]]
-          for crate in panes-femtovg femtovg palette-core wgpu rustybuzz ttf-parser; do
+          for crate in panes-femtovg panes-egui panes-ratatui panes-wasm panes-css egui ratatui femtovg palette-core wgpu rustybuzz ttf-parser; do
             if [[ $'\n'"$shared" == *$'\n'"$crate "* ]]; then
               printf '%s reached headless widgets\n' "$crate" >&2
               exit 1
@@ -64,6 +64,11 @@ jobs:
             fi
           done
       - run: cargo test --locked -p panes-widgets --no-default-features
+      - name: Verify widget integrations independently
+        run: |
+          for feature in femtovg egui ratatui css wasm; do
+            cargo check --locked -p panes-widgets --no-default-features --features "$feature"
+          done
       - run: cargo clippy --locked -p panes-widgets --all-features --all-targets -- -D warnings
       - run: cargo clippy --workspace --all-features -- -D warnings
       - run: cargo install pedant && find . -path '*/src/*.rs' | xargs pedant check
@@ -75,7 +80,8 @@ jobs:
   wasm:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
+    # Playwright 1.57 ships WebKit and dependency lists for Ubuntu 24.04.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

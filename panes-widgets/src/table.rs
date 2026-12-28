@@ -71,6 +71,9 @@ impl<'a> Table<'a> {
         self.rebuild();
         Ok(())
     }
+    pub fn ordering(&self) -> Option<(usize, Order)> {
+        self.ordering
+    }
     pub fn rows(&self) -> &[Row<'a>] {
         &self.visible
     }

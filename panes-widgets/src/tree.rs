@@ -74,6 +74,9 @@ impl<'a> Tree<'a> {
     pub fn expanded(&self, key: Key) -> bool {
         self.expanded.contains(&key)
     }
+    pub fn has_children(&self, key: Key) -> bool {
+        self.children.contains_key(&Some(key))
+    }
     pub fn select(&mut self, key: Key) -> bool {
         if !self.focus(key) {
             return false;

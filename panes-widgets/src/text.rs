@@ -16,6 +16,9 @@ pub struct Typeface {
 }
 
 impl Typeface {
+    pub(crate) fn line_height(self, size: f32) -> f32 {
+        (size * self.scale * 1.3).max(1.)
+    }
     fn new(font: FontId, scale: f32) -> Self {
         Self {
             font,

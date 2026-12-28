@@ -1,7 +1,7 @@
 #![cfg(target_arch = "wasm32")]
 
 #[path = "shared/catalog.rs"]
-mod catalog;
+pub mod catalog;
 #[path = "shared/dashboard.rs"]
 mod dashboard;
 
@@ -98,16 +98,7 @@ impl Stations {
     }
 }
 
-#[wasm_bindgen]
-pub fn samples(next: bool) -> Result<Vec<JsValue>, JsValue> {
-    let entries = catalog::samples(next).map_err(error)?;
-    Ok(entries
-        .into_iter()
-        .flat_map(|entry| {
-            [
-                JsValue::from_str(entry.name),
-                JsValue::from_str(&entry.value),
-            ]
-        })
-        .collect())
-}
+#[path = "browser/gallery.rs"]
+pub mod gallery;
+#[path = "shared/widgets.rs"]
+pub mod widgets;

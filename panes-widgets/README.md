@@ -1,9 +1,9 @@
 # panes-widgets
 
-Use the same control behavior in a browser or on a native canvas.
-`panes` resolves bounds. The widget models track interaction and return
-changes keyed by application IDs. The host chooses how each control looks
-and which changes to persist.
+Define a control once and render it in a terminal, a native GUI or a browser.
+The application owns the models. A `Widget` captures their current appearance,
+accessible state and keyed actions. Renderers take the same snapshot and
+translate it to their platform's controls.
 
 ## Migrate from the standalone crate
 
@@ -47,6 +47,88 @@ assert_eq!(label, "Play…");
 
 `Fit::Contain` centers a complete image. `Fit::Cover` fills the area and
 requires clipping. Call `Fit::bounds` with the destination and source size.
+
+## Render a widget
+
+Enable the integrations you need on `panes-widgets`. The default is
+`femtovg`. For example, a terminal application can use the following
+dependency from a sibling checkout.
+
+```toml
+panes-widgets = { path = "../panes/panes-widgets", default-features = false, features = ["ratatui"] }
+```
+
+Every frame renderer takes a lookup function from a Panes `PanelId`
+to an optional widget reference. The application key stays stable even
+when the widget moves between panels. Here a single panel owns the view.
+The same definition works with any combination of features.
+
+```rust
+use panes::Layout;
+use panes_widgets::{Checkbox, Widget, Intent, Input};
+
+let layout = Layout::row(["settings"])?;
+let mut alerts = Checkbox::Checked;
+let widget = Widget::checkbox(42, "Alerts", alerts).focused(true);
+let lookup = |_: panes::PanelId| Some(&widget);
+
+#[cfg(feature = "ratatui")]
+{
+    let area = ratatui::layout::Rect::new(0, 0, 32, 1);
+    let frame = panes_ratatui::resolve_layout(&layout, area)?;
+    let mut screen = ratatui::buffer::Buffer::empty(area);
+    panes_widgets::render_terminal(&frame, &mut screen, lookup);
+    assert_eq!(screen[(1, 0)].symbol(), "x");
+}
+#[cfg(feature = "css")]
+{
+    let (css, html) = panes_widgets::render_css(&layout, lookup);
+    assert!(html.contains("checked"));
+    assert!(css.contains("[data-pane-root]"));
+}
+#[cfg(feature = "wasm")]
+{
+    let resolved = layout.resolve(320., 48.)?;
+    let html = panes_widgets::render_wasm(&resolved, lookup);
+    assert!(html.contains("checked"));
+}
+
+let bounds = panes::Rect { x: 0., y: 0., w: 320., h: 48. };
+if widget.input(bounds, Input::Activate) == Some(Intent::Toggle) {
+    alerts.toggle();
+}
+assert_eq!(alerts, Checkbox::Unchecked);
+# Ok::<(), panes::PaneError>(())
+```
+
+| Feature | Output | Input |
+| --- | --- | --- |
+| `ratatui` | `render_terminal(&frame, buffer, lookup)` or `frame.render_widget(&widget, area)` | `widget.terminal_input(area, input)` uses rounded cell boundaries. |
+| `egui` | `render_egui(&frame, ui, lookup)` or `widget.show_egui(ui, rect)` | egui handles input. Apply returned `EguiEvent` keys, intents and optional edited text. |
+| `femtovg` | `render_canvas(&frame, canvas, face, &skin, lookup)?` or `widget.draw(canvas, rect, face, &skin)?` | `widget.canvas_input(rect, input)` accounts for the slider track and its value label. |
+| `css` | `render_css(&layout, lookup)` returns a stylesheet and matching HTML. The browser solves layout. | Native DOM elements with `bindWidgets`. |
+| `wasm` | `render_wasm(&resolved, lookup)` returns positioned HTML using `panes-wasm` rectangles. Use a positioned parent of the resolved size and include `WIDGET_CSS`. | The same DOM binding as CSS. Resolve again on resize. |
+
+For the web, serve `WIDGET_JS` as an ES module and call
+`bindWidgets(root, (key, index, value, target) => { ... })` once on a stable
+container. The returned function removes the listeners. Keep the key as a
+decimal string until converting to a Rust `u64`. Pass the index and value
+to `widget.web_action(index, value)?` on the snapshot that produced the
+element. The host receives text separately with `Intent::Edit`. Keep
+passwords out of logs. Browser markup includes only a masked placeholder.
+With egui enabled, password snapshots also hold a private copy of the
+draft for native editing. Drop snapshots when the frame is replaced.
+
+Use `widget.node(bounds)` with `Focus` and set `focused` on the current
+view. For composite controls, `navigate` moves between enabled parts
+and `cursor` identifies the active part. Apply an `Intent` once to the
+model, then refresh the snapshot. For example, `Expand(key)` calls
+`tree.toggle(key)`, `Choose(key)` selects a row and `Set(value)` calls
+`slider.set(value)?`. Hosts still decide when to show overlays, how to
+validate edits, and which business action to run.
+
+See `examples/shared/widgets.rs` for all 39 definitions and the example's
+event handling. `tests/exporters.rs` exercises each renderer.
 
 ## Connect a host
 
@@ -122,10 +204,10 @@ actions. Several controls share a model with different interaction rules.
 
 ## Draw on a FemtoVG canvas
 
-Use `Skin::dark()`, `Skin::light()` or custom semantic colors. `Skin::control`
-paints a clipped name/value row with room for its focus ring. Supply your
-own icons, checkmarks, tracks, charts and other control-specific content.
-The host owns image handles, the canvas and frame submission.
+Use `Skin::dark()`, `Skin::light()` or custom semantic colors. `Widget::draw`
+paints clipped controls, including checkmarks, switches, sliders and focus
+rings. The lower-level `Skin::control` paints a clipped name/value row.
+The host supplies icon glyphs, image handles, the canvas and frame submission.
 
 Use `Typeface::load` for a file or `Typeface::from_bytes` for embedded
 font data. Copy the face with `with_weight(600.)` for a variable font
@@ -153,6 +235,7 @@ An offscreen graphics adapter is required for the gallery and pixel test.
 cargo test --locked -p panes-widgets
 cargo test --locked -p panes-widgets --no-default-features
 cargo run --locked -p panes-widgets --no-default-features --example catalog
+cargo run --locked -p panes-widgets --no-default-features --features ratatui --example catalog
 cargo run --locked -p panes-widgets --example dashboard
 cargo run --locked -p panes-widgets --example gallery -- panes-widgets/tests/fonts/lexend.ttf 19:42 light
 ```
@@ -170,8 +253,10 @@ bash panes-widgets/examples/browser/build.sh
 ```
 
 Search for “north”, press Down and Enter, then Down and Enter again to
-update the reading. Escape restores focus to North. The gallery cards
-switch between the two states produced by each Rust sample. The dashboard
+update the reading. Escape restores focus to North. Use the gallery's
+layout selector to switch the same 39 controls between CSS and WASM.
+Try sorting the table, expanding the tree or adjusting the volume.
+Overlay samples appear inline so they can be inspected together. The dashboard
 uses the same Rust model as the canvas example. The WebKit test serves
 these files inside the browser process and checks keyboard, pointer and
 touch input, text scaling, resize and focus restoration.

@@ -46,6 +46,9 @@ impl TextInput {
     pub fn multiline(text: &str) -> Self {
         Self::new(text, Mode::Multiline)
     }
+    pub fn is_multiline(&self) -> bool {
+        self.mode == Mode::Multiline
+    }
     pub fn state(&self) -> State {
         self.state
     }
