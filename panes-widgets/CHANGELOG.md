@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [**breaking**] Add `TextFlow::Clamp(n)` for captions with a line limit. Exhaustive matches on `TextFlow` need a new arm.
+- Add `CanvasStyle` for native focus fills, ring widths, text and icon sizes, corner radii, gutters and host-provided row images. Existing drawing methods keep their defaults.
+
+### Changed
+
+- Reduce wrapping measurements with a bounded search over UTF-8 prefixes.
+
 ## [0.2.0](https://github.com/jostled-org/panes/compare/panes-widgets-v0.1.1...panes-widgets-v0.2.0) - 2026-12-28
 
 ### Added

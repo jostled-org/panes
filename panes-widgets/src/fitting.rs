@@ -13,16 +13,58 @@ pub fn fit_text_with<E>(
     if available <= 0.0 {
         return Ok(Cow::Borrowed(""));
     }
-    let mut low = 0;
-    let mut high = text.len();
+    let end = fitting_end(text, 0, text.len(), |prefix| {
+        Ok(measure(prefix)? <= available)
+    })?;
+    Ok(Cow::Owned(ellipsized(&text[..end])))
+}
+
+fn ellipsized(text: &str) -> String {
+    let mut result = String::with_capacity(text.len() + '…'.len_utf8());
+    set_ellipsis(&mut result, text);
+    result
+}
+
+fn set_ellipsis(result: &mut String, text: &str) {
+    result.clear();
+    result.push_str(text.trim_end());
+    result.push('…');
+}
+
+/// A later line is hidden even if the entire visible line fits.
+pub(crate) fn mark_overflow<'a, E>(
+    line: &'a str,
+    width: f32,
+    measure: &impl Fn(&str) -> Result<f32, E>,
+) -> Result<Cow<'a, str>, E> {
+    let mut candidate = ellipsized(line);
+    if measure(&candidate)? <= width {
+        return Ok(Cow::Owned(candidate));
+    }
+    if measure("…")? > width {
+        return Ok(Cow::Borrowed(""));
+    }
+    let end = fitting_end(line, 0, line.len(), |prefix| {
+        set_ellipsis(&mut candidate, prefix);
+        Ok(measure(&candidate)? <= width)
+    })?;
+    set_ellipsis(&mut candidate, &line[..end]);
+    Ok(Cow::Owned(candidate))
+}
+
+/// Search inclusive UTF-8 boundaries, with a known fitting lower bound.
+pub(crate) fn fitting_end<E>(
+    text: &str,
+    mut low: usize,
+    mut high: usize,
+    mut fits: impl FnMut(&str) -> Result<bool, E>,
+) -> Result<usize, E> {
     while low < high {
         let middle = text.ceil_char_boundary(low + (high - low).div_ceil(2));
-        match measure(&text[..middle])? <= available {
+        match fits(&text[..middle])? {
             true => low = middle,
             false => high = text.floor_char_boundary(middle - 1),
         }
     }
-    let mut shortened = String::from(text[..low].trim_end());
-    shortened.push('…');
-    Ok(Cow::Owned(shortened))
+    Ok(low)
 }

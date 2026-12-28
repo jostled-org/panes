@@ -1,4 +1,4 @@
-use crate::{ControlError, Key, Kind, Node, State, label::wrap, window};
+use crate::{ControlError, Key, Kind, Node, State, label::editor_lines, window};
 use panes::Rect;
 use std::{borrow::Cow, fmt, ops::Range};
 
@@ -153,7 +153,7 @@ impl TextInput {
         if self.mode == Mode::Password {
             return Ok(vec![self.display()]);
         }
-        let mut lines = wrap(&self.draft, width, true, measure)?;
+        let mut lines = editor_lines(&self.draft, width, measure)?;
         let visible = window(lines.len(), scroll, rows);
         Ok(lines.drain(visible).collect())
     }

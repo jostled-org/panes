@@ -1,7 +1,8 @@
 use crate::{
     Alignment, Checkbox, Mark, Part, Skin, State, Tone, Typeface, Widget, focus_frame, surface,
 };
-use femtovg::{Align, Canvas, ErrorKind, Path, Renderer};
+use crate::{CanvasStyle, FocusStyle, Key, canvas_style::inset, image};
+use femtovg::{Align, Canvas, ErrorKind, ImageId, Path, Renderer};
 use palette_core::{Color, femtovg::solid_paint};
 use panes::{PanelId, Rect};
 use panes_femtovg::{Clip, FemtoVgFrame, with_clip};
@@ -11,29 +12,17 @@ pub fn render_canvas<'a>(
     canvas: &mut Canvas<impl Renderer>,
     face: Typeface,
     skin: &Skin,
-    mut lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
+    lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
 ) -> Result<(), ErrorKind> {
-    for panel in frame.panels() {
-        if let Some(view) = lookup(panel.id) {
-            view.draw(canvas, *panel.rect, face, skin)?;
-        }
-    }
-    Ok(())
+    CanvasStyle::default().render(frame, canvas, face, skin, lookup, |_, _| None)
 }
 
 impl Widget {
-    /// Route a logical canvas event, using the slider's painted track for dragging.
+    /// Route a logical canvas event with the default style.
     pub fn canvas_input(&self, area: Rect, input: crate::Input) -> Option<crate::Intent> {
-        match input {
-            crate::Input::Touch(x, y) | crate::Input::Pointer(x, y)
-                if self.kind == crate::Kind::Slider && area.contains(x, y) =>
-            {
-                let track = bar_bounds(inset(area, padding(self.focused)));
-                self.slider_model()?.drag(track, x).map(crate::Intent::Set)
-            }
-            _ => self.input(area, input),
-        }
+        CanvasStyle::default().input(self, area, input)
     }
+
     pub fn draw(
         &self,
         canvas: &mut Canvas<impl Renderer>,
@@ -41,13 +30,64 @@ impl Widget {
         face: Typeface,
         skin: &Skin,
     ) -> Result<(), ErrorKind> {
-        let cursor = self.cursor();
-        for (index, (bounds, part)) in self.layout(area).enumerate() {
+        CanvasStyle::default().draw(self, canvas, area, face, skin)
+    }
+}
+
+impl CanvasStyle {
+    /// Draw the frame with the same styling and image lookup for every panel.
+    pub fn render<'a>(
+        &self,
+        frame: &FemtoVgFrame<'_>,
+        canvas: &mut Canvas<impl Renderer>,
+        face: Typeface,
+        skin: &Skin,
+        mut lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
+        mut images: impl FnMut(Key, Key) -> Option<ImageId>,
+    ) -> Result<(), ErrorKind> {
+        for panel in frame.panels() {
+            if let Some(view) = lookup(panel.id) {
+                self.draw_with_images(view, canvas, *panel.rect, face, skin, &mut images)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Draw a single widget with the configured dimensions and focus treatment.
+    pub fn draw(
+        &self,
+        widget: &Widget,
+        canvas: &mut Canvas<impl Renderer>,
+        area: Rect,
+        face: Typeface,
+        skin: &Skin,
+    ) -> Result<(), ErrorKind> {
+        self.draw_with_images(widget, canvas, area, face, skin, |_, _| None)
+    }
+
+    /// Resolve images by (widget key, item key). Missing images reserve no space.
+    pub fn draw_with_images(
+        &self,
+        widget: &Widget,
+        canvas: &mut Canvas<impl Renderer>,
+        area: Rect,
+        face: Typeface,
+        skin: &Skin,
+        mut images: impl FnMut(Key, Key) -> Option<ImageId>,
+    ) -> Result<(), ErrorKind> {
+        let style = self.normalized();
+        let cursor = widget.cursor();
+        for (index, (bounds, part)) in widget.layout(area).enumerate() {
             let paint = CellPaint {
+                style: &style,
+                image: image_key(part).and_then(|row| images(widget.key, row)),
                 face,
                 skin,
-                state: self.state,
-                focused: self.focused && cursor == Some(index),
+                state: match part.disabled {
+                    true => State::Disabled,
+                    false => widget.state,
+                },
+                focused: widget.focused && cursor == Some(index),
             };
             paint.draw(canvas, bounds, part)?;
         }
@@ -56,6 +96,8 @@ impl Widget {
 }
 
 struct CellPaint<'a> {
+    style: &'a CanvasStyle,
+    image: Option<ImageId>,
     face: Typeface,
     skin: &'a Skin,
     state: State,
@@ -63,60 +105,119 @@ struct CellPaint<'a> {
 }
 
 impl CellPaint<'_> {
+    fn filled(&self) -> bool {
+        self.focused && self.style.focus == FocusStyle::Fill
+    }
+
+    fn ink(&self, part: &Part) -> Color {
+        if self.filled() {
+            return self.skin.on_accent();
+        }
+        let tone = match part.mark {
+            Mark::Link | Mark::Button | Mark::Icon => Tone::Accent,
+            _ if part.selected => Tone::Accent,
+            _ => part.tone,
+        };
+        *self.skin.ink(tone, self.state)
+    }
+
     fn draw(
         &self,
         canvas: &mut Canvas<impl Renderer>,
         bounds: Rect,
         part: &Part,
     ) -> Result<(), ErrorKind> {
-        if bounds.w <= 0. || bounds.h <= 0. {
-            return Ok(());
-        }
+        let local = Rect {
+            x: 0.,
+            y: 0.,
+            ..bounds
+        };
+        let area = match self.style.body(local, self.focused) {
+            Some(area) => area,
+            None => return Ok(()),
+        };
         with_clip(canvas, &bounds, Clip::Rect, |canvas| {
-            let area = inset(
-                Rect {
-                    x: 0.,
-                    y: 0.,
-                    ..bounds
-                },
-                padding(self.focused),
-            );
-            self.paint(canvas, area, part)
+            let color = self.ink(part);
+            self.background(canvas, area, part, &color);
+            let space = self.adornment(canvas, area, part, &color);
+            let gutter = self.style.label_gutter;
+            let label = Rect {
+                x: area.x + space + gutter,
+                w: (area.w - space - 2. * gutter).max(0.),
+                ..area
+            };
+            let label = self.row_image(canvas, label)?;
+            self.label(canvas, label, part, &color)
         })
     }
-    fn paint(
+
+    fn background(
         &self,
         canvas: &mut Canvas<impl Renderer>,
         area: Rect,
         part: &Part,
-    ) -> Result<(), ErrorKind> {
+        color: &Color,
+    ) {
         let skin = self.skin;
-        let state = match part.disabled {
-            true => State::Disabled,
-            false => self.state,
-        };
-        let tone = match part.mark {
-            Mark::Link | Mark::Button | Mark::Icon => Tone::Accent,
-            _ if part.selected => Tone::Accent,
-            _ => part.tone,
-        };
-        let color = skin.ink(tone, state);
-        if !matches!(part.mark, Mark::Text(_) | Mark::Metric) {
-            surface(canvas, area, 6., &solid_paint(&skin.surface));
+        let radius = self.style.radius;
+        match part.mark {
+            _ if self.filled() => surface(canvas, area, radius, &solid_paint(&skin.accent)),
+            Mark::Text(_) | Mark::Metric => (),
+            _ => surface(canvas, area, radius, &solid_paint(&skin.surface)),
         }
         if part.selected {
             surface(canvas, Rect { w: 3., ..area }, 1., &solid_paint(color));
         }
-        if self.focused {
-            focus_frame(canvas, area, 6., 2., &skin.accent, &skin.background);
+        if self.focused && self.style.focus == FocusStyle::Ring && self.style.ring_width > 0. {
+            focus_frame(
+                canvas,
+                area,
+                radius,
+                self.style.ring_width,
+                &skin.accent,
+                &skin.background,
+            );
         }
-        let space = self.adornment(canvas, area, part, color);
-        let label = Rect {
-            x: area.x + space + 6.,
-            w: (area.w - space - 12.).max(0.),
-            ..area
+    }
+
+    fn row_image(
+        &self,
+        canvas: &mut Canvas<impl Renderer>,
+        label: Rect,
+    ) -> Result<Rect, ErrorKind> {
+        let side = self.style.image_size.min(label.w).min(label.h);
+        if side <= 0. {
+            return Ok(label);
+        }
+        let id = match self.image {
+            Some(id) => id,
+            None => return Ok(label),
         };
-        let (size, align) = style(part.mark);
+        let rect = Rect {
+            x: label.x,
+            y: label.center().1 - side * 0.5,
+            w: side,
+            h: side,
+        };
+        image(canvas, id, rect, self.style.image_fit, self.style.radius)?;
+        let advance = side + self.style.label_gutter;
+        Ok(Rect {
+            x: label.x + advance,
+            w: (label.w - advance).max(0.),
+            ..label
+        })
+    }
+
+    fn label(
+        &self,
+        canvas: &mut Canvas<impl Renderer>,
+        label: Rect,
+        part: &Part,
+        color: &Color,
+    ) -> Result<(), ErrorKind> {
+        if label.w <= 0. || self.style.text_size <= 0. {
+            return Ok(());
+        }
         if matches!(part.mark, Mark::Multiline) {
             return self.multiline(canvas, label, part, color);
         }
@@ -125,9 +226,11 @@ impl CellPaint<'_> {
             Mark::Heading | Mark::Button => self.face.with_weight(600.),
             _ => self.face,
         };
+        let (size, align) = text_style(part.mark, self.style.text_size);
         face.label(canvas, label, &part.text, size, align, color)?;
         Ok(())
     }
+
     fn multiline(
         &self,
         canvas: &mut Canvas<impl Renderer>,
@@ -135,10 +238,10 @@ impl CellPaint<'_> {
         part: &Part,
         color: &Color,
     ) -> Result<(), ErrorKind> {
-        let lines = crate::label::wrap(&part.text, rect.w, true, |s| {
-            self.face.width(canvas, s, 15.)
-        })?;
-        let height = self.face.line_height(15.);
+        let size = self.style.text_size;
+        let lines =
+            crate::label::editor_lines(&part.text, rect.w, |s| self.face.width(canvas, s, size))?;
+        let height = self.face.line_height(size);
         for (index, line) in lines.iter().enumerate() {
             let row = Rect {
                 y: rect.y + index as f32 * height,
@@ -149,10 +252,11 @@ impl CellPaint<'_> {
                 break;
             }
             self.face
-                .label(canvas, row, line, 15., Align::Left, color)?;
+                .label(canvas, row, line, size, Align::Left, color)?;
         }
         Ok(())
     }
+
     fn adornment(
         &self,
         canvas: &mut Canvas<impl Renderer>,
@@ -160,18 +264,14 @@ impl CellPaint<'_> {
         part: &Part,
         color: &Color,
     ) -> f32 {
-        let mid = rect.center().1;
-        let icon = Rect {
-            x: rect.x + 7.,
-            y: mid - 8.,
-            w: 16.,
-            h: 16.,
+        let ink = match self.filled() {
+            true => color,
+            false => self.skin.ink(Tone::Accent, self.state),
         };
-        let ink = self.skin.ink(Tone::Accent, self.state);
         match part.mark {
-            Mark::Check(value) => check(canvas, icon, value, ink),
-            Mark::Switch(on) => self.switch(canvas, icon, on, ink),
-            Mark::Radio(on) => self.radio(canvas, icon, on, ink),
+            Mark::Check(_) | Mark::Switch(_) | Mark::Radio(_) => {
+                self.icon(canvas, rect, part.mark, ink)
+            }
             Mark::Disclosure(expanded) => disclosure(canvas, rect, expanded, color),
             Mark::Slider(..) | Mark::Progress(_) | Mark::Loading(_) => {
                 self.track(canvas, rect, part, ink)
@@ -179,10 +279,39 @@ impl CellPaint<'_> {
             _ => 0.,
         }
     }
+
+    fn icon(&self, canvas: &mut Canvas<impl Renderer>, rect: Rect, mark: Mark, ink: &Color) -> f32 {
+        let size = self.style.icon_size;
+        if size == 0. {
+            return 0.;
+        }
+        let scale = size / 16.;
+        canvas.save();
+        canvas.translate(
+            rect.x + self.style.label_gutter,
+            rect.center().1 - size * 0.5,
+        );
+        canvas.scale(scale, scale);
+        let icon = Rect {
+            x: 1.,
+            y: 0.,
+            w: 16.,
+            h: 16.,
+        };
+        let advance = match mark {
+            Mark::Check(value) => check(canvas, icon, value, ink),
+            Mark::Switch(on) => self.switch(canvas, icon, on, ink),
+            Mark::Radio(on) => self.radio(canvas, icon, on, ink),
+            _ => 0.,
+        };
+        canvas.restore();
+        advance * scale
+    }
     fn switch(&self, canvas: &mut Canvas<impl Renderer>, icon: Rect, on: bool, ink: &Color) -> f32 {
-        let (track, left) = match on {
-            true => (ink, 15.),
-            false => (&self.skin.muted, 2.),
+        let (track, left) = match (on, self.filled()) {
+            (true, _) => (ink, 15.),
+            (false, true) => (ink, 2.),
+            (false, false) => (&self.skin.muted, 2.),
         };
         surface(canvas, Rect { w: 29., ..icon }, 8., &solid_paint(track));
         surface(
@@ -194,7 +323,7 @@ impl CellPaint<'_> {
                 h: 12.,
             },
             6.,
-            &solid_paint(&self.skin.background),
+            &solid_paint(self.cutout(&self.skin.background)),
         );
         37.
     }
@@ -204,12 +333,18 @@ impl CellPaint<'_> {
             canvas,
             inset(icon, 2.),
             6.,
-            &solid_paint(&self.skin.surface),
+            &solid_paint(self.cutout(&self.skin.surface)),
         );
         if on {
             surface(canvas, inset(icon, 4.), 4., &solid_paint(ink));
         }
         24.
+    }
+    fn cutout<'a>(&'a self, normal: &'a Color) -> &'a Color {
+        match self.filled() {
+            true => &self.skin.accent,
+            false => normal,
+        }
     }
     fn track(
         &self,
@@ -218,8 +353,12 @@ impl CellPaint<'_> {
         part: &Part,
         ink: &Color,
     ) -> f32 {
-        let track = bar_bounds(area);
-        surface(canvas, track, 3., &solid_paint(&self.skin.background));
+        let track = self.style.track(area);
+        let background = match self.filled() {
+            true => ink.blend(self.skin.accent, 0.35),
+            false => self.skin.background,
+        };
+        surface(canvas, track, 3., &solid_paint(&background));
         let progress = match (part.mark, part.fraction()) {
             (Mark::Loading(phase), _) => Rect {
                 x: track.x + track.w * 0.7 * phase,
@@ -246,31 +385,19 @@ impl CellPaint<'_> {
             };
             surface(canvas, knob, 6., &solid_paint(ink));
         }
-        track.w + 12.
+        track.w + 2. * self.style.label_gutter
     }
 }
-fn padding(focused: bool) -> f32 {
-    match focused {
-        true => 5.,
-        false => 1.,
+fn image_key(part: &Part) -> Option<Key> {
+    match (part.mark, part.intent) {
+        (
+            Mark::Link | Mark::Option | Mark::Menu | Mark::Tab | Mark::Radio(_) | Mark::Check(_),
+            Some(crate::Intent::Choose(key)),
+        ) => Some(key),
+        _ => None,
     }
 }
-fn bar_bounds(area: Rect) -> Rect {
-    Rect {
-        x: area.x + 8.,
-        y: area.center().1 - 3.,
-        w: (area.w * 0.65 - 12.).max(0.),
-        h: 6.,
-    }
-}
-fn inset(area: Rect, pad: f32) -> Rect {
-    Rect {
-        x: area.x + pad,
-        y: area.y + pad,
-        w: (area.w - 2. * pad).max(0.),
-        h: (area.h - 2. * pad).max(0.),
-    }
-}
+
 fn check(canvas: &mut Canvas<impl Renderer>, rect: Rect, value: Checkbox, color: &Color) -> f32 {
     let mut border = Path::new();
     border.rounded_rect(rect.x, rect.y, rect.w, rect.h, 3.);
@@ -309,13 +436,13 @@ fn disclosure(canvas: &mut Canvas<impl Renderer>, rect: Rect, open: bool, color:
     canvas.fill_path(&arrow, &solid_paint(color));
     23.
 }
-fn style(mark: Mark) -> (f32, Align) {
+fn text_style(mark: Mark, size: f32) -> (f32, Align) {
     match mark {
-        Mark::Metric => (22., Align::Center),
+        Mark::Metric => (size * 22. / 15., Align::Center),
         Mark::Button | Mark::Tab | Mark::Icon | Mark::Badge | Mark::Text(Alignment::Center) => {
-            (15., Align::Center)
+            (size, Align::Center)
         }
-        Mark::Text(Alignment::End) => (15., Align::Right),
-        _ => (15., Align::Left),
+        Mark::Text(Alignment::End) => (size, Align::Right),
+        _ => (size, Align::Left),
     }
 }

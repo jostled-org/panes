@@ -21,6 +21,17 @@ const fn rgb(r: u8, g: u8, b: u8) -> Color {
 }
 
 impl Skin {
+    /// Prefer the theme's background on an accent fill, with a high-contrast fallback.
+    pub fn on_accent(&self) -> Color {
+        let black = rgb(0, 0, 0);
+        let white = rgb(255, 255, 255);
+        match self.accent.contrast_ratio(&self.background) {
+            ratio if ratio >= 4.5 => self.background,
+            _ if self.accent.contrast_ratio(&black) >= 4.5 => black,
+            _ => white,
+        }
+    }
+
     pub fn dark() -> Self {
         Self {
             background: rgb(9, 19, 30),

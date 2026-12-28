@@ -130,3 +130,98 @@ fn sample_area(index: usize) -> Rect {
         h: 112.,
     }
 }
+
+#[test]
+fn styled_frame_draws_keyed_images_and_readable_filled_focus() -> Result<(), preview::Failure> {
+    use femtovg::{ImageFlags, ImageSource, imgref::Img, rgb::RGBA8};
+    use panes_widgets::{
+        CanvasStyle, ChoiceMode, Choices, FocusStyle, Item, Skin, Typeface, Widget,
+    };
+
+    let items = [Item::new(81, "First"), Item::new(55, "Second")];
+    let choices = Choices::new(ChoiceMode::Sidebar, &items, Some(55)).unwrap();
+    let widget = Widget::choices(2, "Stations", &choices).focus_part(0);
+    let layout = panes::Layout::row(["list"])?;
+    let panels = panes_femtovg::resolve_layout(&layout, 640., 240.)?;
+    let frame = preview::render_with(|canvas| {
+        canvas.set_size(640, 240, 1.);
+        canvas.clear_rect(0, 0, 640, 240, femtovg::Color::rgb(0, 0, 0));
+        let face = Typeface::load(canvas, FONT, 1.)?;
+        let pixels = [RGBA8::new(197, 20, 41, 255); 4];
+        let id = canvas.create_image(
+            ImageSource::Rgba(Img::new(&pixels, 2, 2)),
+            ImageFlags::empty(),
+        )?;
+        let style = CanvasStyle {
+            focus: FocusStyle::Fill,
+            text_size: 32.,
+            radius: 16.,
+            outer_gutter: 4.,
+            label_gutter: 10.,
+            image_size: 50.,
+            ..CanvasStyle::default()
+        };
+        style.render(
+            &panels,
+            canvas,
+            face,
+            &Skin::dark(),
+            |_| Some(&widget),
+            |widget, row| ((widget, row) == (2, 81)).then_some(id),
+        )?;
+        Ok(())
+    })?;
+    assert_eq!(pixel(&frame, 5, 5), [0, 0, 0]);
+    assert_eq!(pixel(&frame, 39, 60), [197, 20, 41]);
+    assert_eq!(pixel(&frame, 68, 60), [159, 246, 206]);
+    assert!((74..150).any(|x| pixel(&frame, x, 60) == [9, 19, 30]));
+    assert_eq!(pixel(&frame, 500, 60), [159, 246, 206]);
+    assert_eq!(pixel(&frame, 500, 180), [28, 49, 76]);
+    assert_eq!(pixel(&frame, 5, 180), [159, 246, 206]);
+    assert!((14..60).any(|x| pixel(&frame, x, 180) == [159, 246, 206]));
+    Ok(())
+}
+
+#[test]
+fn styled_checkbox_scales_marks_and_reserves_the_ring() -> Result<(), preview::Failure> {
+    use panes_widgets::{CanvasStyle, Checkbox, Skin, Typeface, Widget};
+    let frame = preview::render_with(|canvas| {
+        canvas.set_size(640, 240, 1.);
+        canvas.clear_rect(0, 0, 640, 240, femtovg::Color::rgb(0, 0, 0));
+        let face = Typeface::load(canvas, FONT, 1.)?;
+        let widget = Widget::checkbox(1, "Weather", Checkbox::Checked).focused(true);
+        let area = Rect {
+            x: 20.,
+            y: 10.,
+            w: 300.,
+            h: 80.,
+        };
+        let skin = Skin::dark();
+        let style = CanvasStyle {
+            outer_gutter: 4.,
+            label_gutter: 10.,
+            icon_size: 32.,
+            ring_width: 4.,
+            text_size: 28.,
+            ..CanvasStyle::default()
+        };
+        style.draw(&widget, canvas, area, face, &skin)?;
+        widget.draw(canvas, Rect { y: 110., ..area }, face, &skin)?;
+        Ok(())
+    })?;
+    let accent = [159, 246, 206];
+    let ring = |y| pixel(&frame, 200, y) == accent;
+    assert_eq!(
+        (10..23).filter(|&y| ring(y)).collect::<Vec<_>>(),
+        [14, 15, 16, 17]
+    );
+    assert_eq!(
+        (110..116).filter(|&y| ring(y)).collect::<Vec<_>>(),
+        [111, 112]
+    );
+    assert_eq!(pixel(&frame, 44, 50), accent);
+    assert_eq!(pixel(&frame, 76, 50), accent);
+    assert_eq!(pixel(&frame, 32, 150), accent);
+    assert_eq!(pixel(&frame, 48, 150), accent);
+    Ok(())
+}

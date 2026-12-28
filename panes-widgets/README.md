@@ -48,6 +48,29 @@ assert_eq!(label, "Play…");
 `Fit::Contain` centers a complete image. `Fit::Cover` fills the area and
 requires clipping. Call `Fit::bounds` with the destination and source size.
 
+### Limit a caption to two lines
+
+`TextFlow::Clamp(n)` wraps like `Wrap` and marks the last visible line with
+an ellipsis only when another line is hidden. Explicit line breaks count.
+A zero limit returns no lines. If the ellipsis alone is too wide, the
+marked line is empty. The full label stays available for accessibility.
+
+```rust
+use panes_widgets::{Alignment, Label, TextFlow};
+
+let caption = Label::new("North Coast Radio", Alignment::Start);
+let lines = caption.lines(6., TextFlow::Clamp(2), |s| {
+    Ok::<_, ()>(s.chars().count() as f32)
+})?;
+assert_eq!(lines, ["North", "Coast…"]);
+# Ok::<(), ()>(())
+```
+
+Measure with the same font and scale used for drawing. The search assumes
+prefix widths are nondecreasing. It probes progressively longer prefixes
+and searches the last interval for the break. Clamping measures the final
+text and ellipsis together.
+
 ## Render a widget
 
 Enable the integrations you need on `panes-widgets`. The default is
@@ -129,6 +152,48 @@ validate edits, and which business action to run.
 
 See `examples/shared/widgets.rs` for all 39 definitions and the example's
 event handling. `tests/exporters.rs` exercises each renderer.
+
+### Style native rows and supply images
+
+With `femtovg`, use the same `CanvasStyle` for drawing and input. The default
+preserves the dimensions and focus ring used by `Widget::draw`. A filled
+focus uses the accent color and `Skin::on_accent()` for text and marks.
+The typeface scale multiplies the configured text size. Other dimensions
+are in logical canvas units.
+
+```rust
+# #[cfg(feature = "femtovg")]
+# fn draw(canvas: &mut femtovg::Canvas<impl femtovg::Renderer>, face: panes_widgets::Typeface,
+#         logo: femtovg::ImageId) -> Result<(), femtovg::ErrorKind> {
+use panes::Rect;
+use panes_widgets::{CanvasStyle, ChoiceMode, Choices, FocusStyle, Input, Intent, Item, Skin, Widget};
+
+let items = [Item::new(81, "North"), Item::new(55, "South")];
+let stations = Choices::new(ChoiceMode::Sidebar, &items, Some(81)).unwrap();
+let view = Widget::choices(2, "Stations", &stations).focused(true);
+let area = Rect { x: 20., y: 76., w: 960., h: 176. };
+let style = CanvasStyle {
+    focus: FocusStyle::Fill,
+    text_size: 28.,
+    radius: 12.,
+    label_gutter: 14.,
+    icon_size: 24.,
+    image_size: 56.,
+    ..CanvasStyle::default()
+};
+style.draw_with_images(&view, canvas, area, face, &Skin::dark(), |widget, row| {
+    ((widget, row) == (2, 81)).then_some(logo)
+})?;
+assert_eq!(style.input(&view, area, Input::Touch(48., 120.)), Some(Intent::Choose(81)));
+# Ok(())
+# }
+```
+
+Use `style.draw` without images or `style.render` for a frame. The frame
+method accepts a panel lookup followed by the image lookup. The host keeps
+the image handles on the canvas that created them. Choices, multi-select
+rows, menu entries and drawer links use their item keys even after a
+reorder. Returning `None` leaves the full remaining width for the label.
 
 ## Connect a host
 

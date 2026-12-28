@@ -99,7 +99,11 @@ pub use immediate::{EguiEvent, render_egui};
 #[cfg(feature = "femtovg")]
 mod canvas;
 #[cfg(feature = "femtovg")]
+mod canvas_style;
+#[cfg(feature = "femtovg")]
 pub use canvas::render_canvas;
+#[cfg(feature = "femtovg")]
+pub use canvas_style::{CanvasStyle, FocusStyle};
 #[cfg(any(feature = "css", feature = "wasm"))]
 mod html;
 #[cfg(any(feature = "css", feature = "wasm"))]
