@@ -56,8 +56,10 @@ impl Widget {
         Self::new(key, name, Kind::Progress).line(Part::new(text, Mark::Progress(fraction)))
     }
     pub fn metric(key: Key, name: &str, metric: &Metric<'_>, precision: u8) -> Self {
-        Self::new(key, name, Kind::Metric)
-            .line(Part::new(metric.format(precision), Mark::Metric).tone(Tone::Accent))
+        Self::formatted_metric(key, name, metric.format(precision))
+    }
+    pub fn formatted_metric(key: Key, name: &str, text: impl Into<Box<str>>) -> Self {
+        Self::new(key, name, Kind::Metric).line(Part::new(text, Mark::Metric).tone(Tone::Accent))
     }
     pub fn empty(key: Key, empty: &EmptyState, recovery: &str) -> Self {
         let view = Self::new(key, empty.message, Kind::Group).line(Part::text(empty.message));

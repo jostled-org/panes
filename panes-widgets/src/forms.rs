@@ -60,8 +60,19 @@ impl Widget {
             .value()
             .format(&time::format_description::well_known::Rfc3339)
             .map_err(|_| crate::ControlError::InvalidDate)?;
-        Ok(Self::new(key, name, Kind::DateTime)
-            .line(Part::new(text, Mark::Date).action(Intent::Edit)))
+        let mut view = Self::new(key, name, Kind::DateTime)
+            .line(Part::new(text, Mark::Date).action(Intent::Edit));
+        for (unit, seconds) in [("day", 86400), ("hour", 3600), ("minute", 60)] {
+            view.push([-seconds, seconds].map(|step| {
+                let sign = match step < 0 {
+                    true => "−",
+                    false => "+",
+                };
+                Part::button(format!("{sign}1 {unit}"), Intent::AdjustSeconds(step))
+                    .disabled(!picker.can_adjust(step))
+            }));
+        }
+        Ok(view)
     }
     pub fn multi_select(key: Key, name: &str, items: &[Item<'_>], values: &MultiSelect) -> Self {
         let mut view = Self::new(key, name, Kind::Group);

@@ -1,0 +1,37 @@
+[package]
+name = "panes-leptos"
+version = "0.1.0"
+edition = "2024"
+description = "Reactive Panes layouts, controls and charts for Leptos CSR"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/jostled-org/panes"
+keywords = ["leptos", "layout", "charts", "widgets"]
+categories = ["gui", "wasm"]
+
+[features]
+default = []
+widgets = ["dep:panes-widgets"]
+charts = ["dep:panes-charts","web-sys/CanvasRenderingContext2d","web-sys/HtmlCanvasElement"]
+
+[dependencies]
+panes = { version = "0.25", path = ".." }
+panes-css = { version = "0.14", path = "../panes-css" }
+panes-widgets = { version = "0.1", path = "../panes-widgets", optional = true, default-features = false }
+panes-charts = { version = "0.1", path = "../panes-charts", optional = true, default-features = false }
+leptos = { version = "0.8.23", default-features = false, features = ["csr"] }
+wasm-bindgen = "0.2"
+web-sys = { version = "0.3", features = [
+    "DomRect", "NodeList", "HtmlDialogElement", "HtmlInputElement", "HtmlTextAreaElement",
+    "ResizeObserver", "MediaQueryList", "WheelEvent", "PointerEvent", "KeyboardEvent", "InputEvent",
+    "Window", "Element", "Document", "EventTarget", "HtmlElement"
+] }
+
+[dev-dependencies]
+time = {version="0.3.55",default-features=false}
+
+[lints]
+workspace = true
+
+[[example]]
+name = "leptos_gallery"
+crate-type = ["cdylib"]

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panes · Leptos gallery</title>
+<style>
+body{margin:0;font:16px/1.45 system-ui}main{background:var(--pl-bg);color:var(--pl-ink);min-height:100vh;padding:2vw}
+header,.actions{display:flex;gap:.65rem;flex-wrap:wrap;align-items:center}
+h1{margin:0 auto 0 0;font-size:1.6rem}h2{font-size:1.2rem;margin-top:2rem}
+h3{font-size:.9rem;margin:0 0 .6rem;color:var(--pl-accent)}
+button,input,textarea{font:inherit;color:inherit;background:var(--pl-bg);border:1px solid var(--pl-grid);border-radius:.45em;padding:.4em .65em}
+button{cursor:pointer}button:focus-visible{outline:2px solid var(--pl-accent)}
+output{color:var(--pl-accent);font-variant-numeric:tabular-nums}#error{color:var(--pl-alert)}
+article,.layouts>div,.board{border:1px solid var(--pl-grid);border-radius:.7rem;min-width:0;padding:.75rem}
+.layouts,.samples{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:.7rem;margin:1rem 0}
+.layouts>div{height:64px}.layouts span{display:block;text-align:center;background:var(--pl-grid);margin:.1em;font-size:.8em}
+.plots article{height:195px}.plots .wide{grid-column:1/-1}
+#virtual{height:340px;overflow:hidden}#virtual .pl-cell{height:32px}#stream{height:230px}
+.board{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+</style>
+<body>
+<script type="module">import init from './leptos_gallery.js'; await init()</script>
+</body>
+</html>

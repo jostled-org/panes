@@ -1,3 +1,4 @@
+use crate::decimal::Decimal;
 use crate::{ControlError, Key, choices::unique};
 use std::cmp::Ordering;
 
@@ -34,11 +35,11 @@ impl Order {
 
 // A fixed category order keeps mixed columns transitive.
 fn compare_cells(left: &str, right: &str) -> Ordering {
-    match (left.parse::<f64>(), right.parse::<f64>()) {
-        (Ok(a), Ok(b)) => a.total_cmp(&b),
-        (Ok(_), Err(_)) => Ordering::Less,
-        (Err(_), Ok(_)) => Ordering::Greater,
-        (Err(_), Err(_)) => left.cmp(right),
+    match (Decimal::parse(left), Decimal::parse(right)) {
+        (Some(a), Some(b)) => a.compare(&b),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => left.cmp(right),
     }
 }
 
@@ -96,8 +97,11 @@ impl<'a> Table<'a> {
         self.query = query.to_lowercase();
         self.rebuild();
     }
+    pub fn sortable(&self, column: usize) -> bool {
+        self.source.iter().any(|row| row.cells.len() > column)
+    }
     pub fn sort(&mut self, column: usize, order: Order) -> Result<(), ControlError> {
-        if !self.source.iter().any(|row| row.cells.len() > column) {
+        if !self.sortable(column) {
             return Err(ControlError::InvalidColumn);
         }
         self.ordering = Some((column, order));

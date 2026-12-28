@@ -288,3 +288,36 @@ are totals across the measured frames and include the renderer.
 
 The bundled Lexend test font is distributed under the SIL Open Font License
 in `tests/fonts/Lexend-OFL.txt`.
+
+## Data controls and interaction
+
+Table and tree sorting and numeric predicates compare decimal digits, including
+scientific notation. Keep byte counts as decimal strings across browser boundaries.
+Handle `Value::Decimal` in addition to `Value::Number` when consuming predicates.
+The former retains exact input for large and high-precision values. Unsupported
+columns have passive headings. A filtered table can still sort source columns.
+
+Use `Widget::structure` and `Part::accessible_name` for native accessibility
+and reactive views. The web adapters emit table, grid and treegrid semantics.
+Keep row identities keyed by the full row key, including when a virtual window
+moves. An offscreen focused cell has no visible cursor or keyboard action.
+
+* Pass date edits and step buttons to `DateTimePicker::apply`. The fixed offset
+  survives day, hour and minute adjustments. Bounds disable unavailable steps.
+* Construct `FilterEditor` with named, typed fields. Render `view`, then call
+  `apply` with the intent, draft text and builder. An invalid draft remains open.
+* Pair `Widget::grid_controls` with a grid. Send the toolbar actions to
+  `Grid::apply`. Wheel, drag and keyboard handlers can send the same
+  `Intent::Scroll` row deltas and `Intent::ResizeColumn` width deltas.
+* Import `bindModal` from the widget module for a native HTML dialog. Pass
+  the dialog, a dismissal callback and an optional lookup for a replaced
+  opener. Call open or close as the model changes and dispose on unmount.
+
+For browser grids, call `bindGrid(root, dispatch)` on a stable container. The
+callback receives the widget key as a string, an optional column index and
+a signed delta. An absent column means scroll by rows. A column means resize
+it by that many logical units. Redraw synchronously for focus restoration by
+row key. The binding supports wheel scrolling, Page Up and Page Down, dragging
+the right edge of a cell and Shift+Left or Shift+Right. Call the returned
+function on unmount. Preserve these identities and actions in the Leptos
+adapter tracked by #71, including when a focused row leaves the viewport.

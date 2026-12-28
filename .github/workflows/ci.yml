@@ -21,6 +21,8 @@ jobs:
               - '**/Cargo.toml'
               - '**/Cargo.lock'
               - 'panes-widgets/**'
+              - 'panes-charts/**'
+              - 'panes-leptos/**'
               - 'deny.toml'
               - '.github/workflows/**'
 
@@ -34,6 +36,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - run: cargo fmt --all --check
+      - name: Restrict the paste advisory exception to Leptos
+        run: bash panes-leptos/tests/dependencies.sh
       - name: Verify adapter dependency isolation
         shell: bash
         run: |
@@ -57,19 +61,30 @@ jobs:
             fi
           done
           existing=$'\n'"$tree"$'\n'"$adapter"
-          for crate in panes-widgets palette-core wgpu rustybuzz ttf-parser; do
+          for crate in panes-charts panes-widgets palette-core wgpu rustybuzz ttf-parser; do
             if [[ $existing == *$'\n'"$crate "* ]]; then
               printf '%s reached core or an existing adapter\n' "$crate" >&2
               exit 1
             fi
           done
+          charts=$(cargo tree --locked -p panes-charts --no-default-features -e normal,build --prefix none --format '{p}')
+          for crate in panes-widgets panes-femtovg panes-egui panes-ratatui panes-wasm panes-css egui ratatui femtovg wgpu; do
+            if [[ $'\n'"$charts" == *$'\n'"$crate "* ]]; then
+              printf '%s\n' 'Headless charts pulled in widgets or a renderer' >&2
+              exit 1
+            fi
+          done
+      - run: cargo test --locked -p panes-charts --no-default-features
       - run: cargo test --locked -p panes-widgets --no-default-features
-      - name: Verify widget integrations independently
+      - name: Verify chart and widget integrations independently
         run: |
           for feature in femtovg egui ratatui css wasm; do
             cargo check --locked -p panes-widgets --no-default-features --features "$feature"
+            cargo test --locked -p panes-charts --no-default-features --features "$feature" --test exporters
           done
       - run: cargo clippy --locked -p panes-widgets --all-features --all-targets -- -D warnings
+      - run: cargo clippy --locked -p panes-charts --all-features --all-targets -- -D warnings
+      - run: cargo clippy --locked -p panes-leptos --all-features --all-targets -- -D warnings
       - run: cargo clippy --workspace --all-features -- -D warnings
       - run: cargo install pedant && find . -path '*/src/*.rs' | xargs pedant check
       - name: Provide software Vulkan for the offscreen canvas tests
@@ -87,14 +102,20 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
+          components: clippy
+      - run: cargo clippy --locked -p panes-leptos --all-features --target wasm32-unknown-unknown --example leptos_gallery -- -D warnings
       - run: cargo build -p panes-wasm --target wasm32-unknown-unknown --features js
       - name: Build the browser gallery
         run: |
           version=$(cargo tree --locked -p wasm-bindgen --target wasm32-unknown-unknown --depth 0 --prefix none --format '{p}' | awk 'NR == 1 {print substr($2, 2)}')
           cargo install wasm-bindgen-cli --locked --version "=$version"
           bash panes-widgets/examples/browser/build.sh
+          bash panes-charts/examples/web/build.sh
+          bash panes-leptos/examples/gallery/build.sh
       - name: Exercise the shared dashboard in WebKit
         run: |
           npm install --no-save --ignore-scripts --prefix target/widget-tools playwright-core@1.57.0
           target/widget-tools/node_modules/.bin/playwright-core install --with-deps webkit
           PLAYWRIGHT_CORE="$PWD/target/widget-tools/node_modules/playwright-core" node panes-widgets/tests/browser.mjs target/widgets-web
+          PLAYWRIGHT_CORE="$PWD/target/widget-tools/node_modules/playwright-core" node panes-charts/tests/browser.mjs target/charts-web
+          PLAYWRIGHT_CORE="$PWD/target/widget-tools/node_modules/playwright-core" node panes-leptos/tests/browser.mjs target/leptos-web

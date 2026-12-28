@@ -1,0 +1,215 @@
+# panes-leptos
+
+Use Panes layouts, controls and charts in a Leptos client-side application.
+The adapter targets Leptos 0.8 with CSR enabled, tested with 0.8.23.
+The default build provides layouts. Enable `widgets`, `charts` or both.
+The browser dependency graph excludes native rendering backends.
+
+## Compose a layout
+
+`CssPanels` uses the structure from `panes_css::skeleton` and the rules from
+`panes_css::emit`. The browser sizes the children. Give each layout a unique
+scope number, a sized parent and a browser with CSS `@scope` support.
+A panel callback can return any Leptos view. Use `.into_any()` when variants
+have different types.
+
+```rust
+use leptos::prelude::*;
+use panes::{Layout, PaneError, PanelId};
+use panes_leptos::{CssPanels, STYLES};
+
+fn dashboard() -> Result<impl IntoView, PaneError> {
+    let layout = Layout::row(["filter", "summary"])?;
+    let filter = layout.tree().panels_by_kind("filter").first().copied();
+    let panel = move |id: PanelId| match Some(id) == filter {
+        true => view! { <input type="search" aria-label="Filter"/> }.into_any(),
+        false => view! { <p>"Station status"</p> }.into_any(),
+    };
+    Ok(view! {
+        <style>{STYLES}</style>
+        <div style="height:10rem"><CssPanels layout=layout scope=1 panel=panel/></div>
+    })
+}
+```
+
+For exact positioning, wrap `ResolvedPanels` in `Measure`. Resolve the layout at the
+reported CSS width and height and publish a new `Arc<ResolvedLayout>` to the
+frame signal. Panes supplies rectangles. The adapter adds the origin, clips
+each panel and hides zero-area panels. Stable `PanelId` values preserve children.
+The measured wrapper uses size containment to prevent child layout from changing
+its dimensions. Resize observers and pixel density listeners follow the mounted
+view's lifetime. See `make_layouts` in [the gallery](examples/leptos_gallery.rs).
+
+## Bind controls
+
+Keep application data in Rust. Create one reactive `Arc<Widget>` snapshot per
+control. Pass it as `Control`'s `view` and handle `ControlEvent` in `on_action`.
+Apply the typed `Intent` to the model, then publish a fresh snapshot. The
+key and intent use the original Rust integers. Editors supply draft text
+separately. Avoid logging `event.text`, which can contain passwords.
+
+```rust
+# #[cfg(feature = "widgets")]
+# fn example() -> impl leptos::prelude::IntoView {
+use leptos::prelude::*;
+use panes_leptos::{Control, ControlEvent};
+use panes_widgets::{Checkbox, Intent, Widget};
+use std::sync::Arc;
+
+let alerts = RwSignal::new(Checkbox::Checked);
+let snapshot = Signal::derive(move || {
+    Arc::new(Widget::checkbox(u64::MAX, "Alerts", alerts.get()))
+});
+let action = Callback::new(move |event: ControlEvent| {
+    if event.intent == Intent::Toggle {
+        alerts.update(|value| { value.toggle(); });
+    }
+});
+view! { <Control view=snapshot on_action=action/> }
+# }
+```
+
+The browser owns caret position, selection and composition until a draft commits.
+Password fields start empty. Keep the same control type and key for each signal.
+Use a keyed Leptos `For` for reorderable lists of controls. Table rows follow
+application keys. The virtual grid keeps visible keys in reusable row views.
+Scrolling a focused key out of view returns focus to the grid. Wheel and
+Page Up/Down scroll, and Shift+Left/Right resizes the active column.
+`Widget::grid_controls` provides equivalent buttons for touch.
+
+The host owns menu, drawer and dialog visibility. Wrap modal content in
+`Modal`, supply the `open` signal and clear it on dismissal. The native dialog
+contains focus and restores the opener when it is still mounted.
+
+## Inspect charts
+
+Resolve a `panes_charts::Chart` in the `on_resize` callback or a reactive effect.
+Publish an `Arc<Scene>` through `ChartView`'s `scene` signal. Choose
+`Surface::Svg` to inspect marks or `Surface::Canvas` for dense series.
+Both consume the same clipped geometry and accessible descriptions. Apply
+`theme_style(theme)` to a common ancestor and use that theme when resolving
+scenes. `STYLES` uses `--pl-bg`, `--pl-ink`, `--pl-grid`, `--pl-accent` and
+`--pl-alert`.
+
+Handle `ChartEvent::Inspect` by item and data coordinate. Pointer, touch
+and arrow keys share hit targets. Enter selects, Escape clears. The range
+selector accepts drags and Left/Right arrows. Hold Shift to move the start
+or Alt to move the end. Apply `Navigate` commands to one shared `Window`.
+Resolve each chart at its own width. Updating a scene emits no navigation
+events. Handle `Failure` to report a canvas error. The [plots example](examples/gallery/plots.rs)
+links two widths, holds a fixed range on append and resumes live updates.
+The [stream example](examples/gallery/stream.rs) downsamples a fixed ring
+using `History::visible` before resolving a chart.
+
+## Migrate from HTML helpers
+
+Keep existing HTML and `bindWidgets` code for hosts that own a separate DOM
+subtree. In a Leptos subtree, replace generated markup and manual event
+binding with `Control` and `ChartView`. Reuse the same models and intent
+handlers. Leptos manages the DOM and listeners. The gallery's HTML only
+loads the generated WASM module.
+
+## Run the gallery
+
+From the workspace root, install the WASM target and matching wasm-bindgen CLI.
+The build script writes four separate sites. Serve `target/leptos-web/both`
+over HTTP to explore the combined app, or run the WebKit tests directly.
+
+```sh
+rustup target add wasm32-unknown-unknown
+version=$(cargo tree --locked -p wasm-bindgen --target wasm32-unknown-unknown --depth 0 --prefix none --format '{p}' | awk 'NR == 1 {print substr($2, 2)}')
+cargo install wasm-bindgen-cli --locked --version "=$version"
+bash panes-leptos/examples/gallery/build.sh
+npm install --no-save --ignore-scripts --prefix target/widget-tools playwright-core@1.57.0
+target/widget-tools/node_modules/.bin/playwright-core install webkit
+PLAYWRIGHT_CORE="$PWD/target/widget-tools/node_modules/playwright-core" node panes-leptos/tests/browser.mjs target/leptos-web
+bash panes-leptos/tests/dependencies.sh
+```
+
+## Coverage
+
+Each [catalog entry](examples/gallery/controls.rs) uses the public `Control`
+component. Numbers map to the displayed gallery key and the `control(id)`
+locator in [the WebKit suite](tests/browser.mjs). Every entry has a visibility
+and accessible name check. [The Rust contract test](tests/contracts.rs)
+compares every part's intent to the shared model. Additional browser checks
+are listed below.
+
+| Key | Widget constructor | Browser coverage |
+| ---: | --- | --- |
+| 01 | `label` | Catalog |
+| 02 | `button` | Catalog |
+| 03 | `icon_button` | Catalog |
+| 04 | `editor` | Text composition and caret in the board |
+| 05 | `checkbox` | Touch, keyboard and remount |
+| 06 | `toggle` | Catalog |
+| 07 | `choices` select | Catalog |
+| 08 | `tooltip` | Catalog |
+| 09 | `choices` sidebar | Catalog |
+| 10 | `choices` tabs | Catalog |
+| 11 | `dialog` and `Modal` | Focus containment and restoration |
+| 12 | `toast` | Catalog |
+| 13 | `badge` | Catalog |
+| 14 | `loading` | Catalog |
+| 15 | `empty` | Catalog |
+| 16 | `table` | Sort, filter, insert, full-width key |
+| 17 | `tree` | Named collapse button |
+| 18 | `details` | Catalog |
+| 19 | `progress` | Catalog |
+| 20 | `metric` | Linked chart inspection |
+| 21 | `choices` radio | Catalog |
+| 22 | `number` | Catalog |
+| 23 | `editor` password | No initial value |
+| 24 | `choices` combo box | Search and choose |
+| 25 | `multi_select` | Catalog |
+| 26 | `date_time` | Day adjustment |
+| 27 | `slider` | Keyboard step |
+| 28 | `editor` multiline | Catalog |
+| 29 | `breadcrumbs` | Catalog |
+| 30 | `menu` | Catalog |
+| 31 | `accordion` | Catalog |
+| 32 | `choices` commands | Catalog |
+| 33 | `drawer` | Catalog |
+| 34 | `grid` | Scroll, column resize and focus |
+| 35 | `tree` with columns | Catalog |
+| 36 | `log` | Catalog |
+| 37 | `timeline` | Catalog |
+| 38 | `pagination` | Next page |
+| 39 | `FilterEditor::view` | Add, edit and apply |
+
+Each numbered plot uses `ChartView` twice in the [gallery](examples/gallery/plots.rs).
+The WebKit `charts` test inspects both surfaces using the keyboard.
+
+| Key | Chart kind | SVG and Canvas frame indices |
+| ---: | --- | --- |
+| 01 | Line | 0, 1 |
+| 02 | Sparkline | 2, 3 |
+| 03 | Bar | 4, 5 |
+| 04 | Gauge | 6, 7 |
+| 05 | Area | 8, 9 |
+| 06 | Stacked | 10, 11 |
+| 07 | Donut | 12, 13 |
+| 08 | Heatmap | 14, 15 |
+| 09 | Topology | 16, 17 |
+| 10 | Selector | 18, 19 |
+
+## Browser measurements
+
+One release run on macOS arm64, WebKit, 1120 × 800 CSS pixels at 2× density.
+The test warms up each workload for 10 updates and averages 120 more, including
+the click, reactive microtasks and layout read. Timing excludes display refresh.
+Memory is the WASM linear memory high-water mark after updates. It includes
+allocator capacity and excludes the browser's JS heap and graphics buffers.
+The build script reports gzipped WASM bytes for the whole demo.
+
+| Features | DOM elements | Grid ms | Stream ms | WASM memory bytes | Gzip bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Layout | 41 | — | — | 1,179,648 | 260,311 |
+| Widgets | 560 | 0.20 | — | 6,225,920 | 486,259 |
+| Charts | 591 | — | 3.42 | 10,485,760 | 384,862 |
+| Both | 1,125 | 0.21 | 3.38 | 14,417,920 | 607,014 |
+
+The 100,000-row grid renders 10 rows and 51 descendant elements per page.
+The 640 × 230 plot renders 2,549 inspection targets from 65,536 samples in
+four descendant elements. DOM counts and WASM capacity stayed flat between
+warm-up and the end of each workload.

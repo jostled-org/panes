@@ -42,6 +42,15 @@ impl Gallery {
         let resolved = self.layout.resolve(width, height).map_err(error)?;
         Ok(render_wasm(&resolved, |_| Some(view)))
     }
+    pub fn grid_action(&mut self, column: Option<usize>, delta: i32) -> Result<(), JsValue> {
+        let intent = match column {
+            Some(i) => panes_widgets::Intent::ResizeColumn(i, delta),
+            None => panes_widgets::Intent::Scroll(delta as isize),
+        };
+        self.model.apply(34, intent, "").map_err(error)?;
+        self.views = self.model.views().map_err(error)?;
+        Ok(())
+    }
     pub fn send(&mut self, key: u32, index: usize, value: &str) -> Result<String, JsValue> {
         let intent = self
             .view(key)?

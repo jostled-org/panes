@@ -46,3 +46,6 @@ panes::impl_adapter! {
     convert_fn: |r: &Rect| WasmRect::from(*r),
     convert_at_fn: |r: &Rect, origin: WasmRect| origin.offset_rect(*r),
 }
+
+mod html;
+pub use html::render_html;

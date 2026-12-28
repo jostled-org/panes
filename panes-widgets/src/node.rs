@@ -181,7 +181,7 @@ impl<'a> Node<'a> {
     pub(crate) fn kind_is_passive(&self) -> bool {
         !self.composite && self.kind.operations().is_empty()
     }
-    pub(crate) fn composite(mut self) -> Self {
+    pub fn composite(mut self) -> Self {
         self.composite = true;
         self
     }

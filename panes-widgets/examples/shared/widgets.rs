@@ -36,6 +36,7 @@ pub struct Showcase {
     log: LogViewer,
     pages: Pagination,
     filters: FilterBuilder,
+    editor: FilterEditor<'static>,
     text: TextInput,
     notes: TextInput,
     number: NumericInput,
@@ -45,7 +46,7 @@ pub struct Showcase {
 impl Showcase {
     pub fn new() -> Result<Self, ControlError> {
         let mut grid = Grid::new(&ROWS, &[160., 80.])?;
-        grid.scroll(0, 72., 24.);
+        grid.scroll(0, 48., 24.);
         let mut branches = Tree::new(&BRANCHES)?;
         branches.toggle(8);
         let mut tree = Tree::new(&[
@@ -76,6 +77,10 @@ impl Showcase {
             log,
             pages: Pagination::new(40, 10)?,
             filters,
+            editor: FilterEditor::new(&[
+                ("Station", Field::Text(0)),
+                ("Latency", Field::Number(1)),
+            ])?,
             text: TextInput::single("North"),
             notes: TextInput::multiline("Station notes\nRelay online"),
             number: NumericInput::new(Scale::new(0, 100, 5)?, 0, 20)?,
@@ -198,7 +203,7 @@ impl Showcase {
             Widget::log(36, "Activity", &self.log, 2),
             Widget::timeline(37, "History", timeline.events(None, None)),
             Widget::pagination(38, "Results", &self.pages),
-            Widget::filter_builder(39, "Filters", &["Station", "Latency"], &self.filters),
+            self.editor.view(39, "Filters", &self.filters),
         ])
     }
 }
@@ -247,7 +252,7 @@ impl Showcase {
             }
             (22, Intent::Edit) => self.number.edit(text),
             (25, Intent::Choose(id)) => self.toggle_item(id),
-            (26, Intent::Edit) => self.date.type_value(text)?,
+            (26, action) => self.date.apply(action, text)?,
             (27, Intent::Set(value)) => {
                 self.volume.set(value)?;
             }
@@ -255,9 +260,7 @@ impl Showcase {
             (31, Intent::Expand(id)) => {
                 self.accordion.toggle(id);
             }
-            (34, Intent::Choose(id)) => {
-                self.grid.select(id);
-            }
+            (34, action) => self.grid.apply(action)?,
             (35, Intent::Expand(id)) => {
                 self.branches.toggle(id);
             }
@@ -272,8 +275,7 @@ impl Showcase {
             (38, Intent::Page(page)) => {
                 self.pages.go_to(page);
             }
-            (39, Intent::Remove(id)) => self.filters.remove(id),
-            (39, Intent::Add) => self.add_clause()?,
+            (39, action) => self.editor.apply(action, text, &mut self.filters)?,
             (_, Intent::Activate | Intent::Choose(_) | Intent::Dismiss) => {}
             _ => return Err(ControlError::InvalidValue),
         }
@@ -290,14 +292,6 @@ impl Showcase {
             _ => Order::Ascending,
         };
         self.table.sort(index, order)
-    }
-    fn add_clause(&mut self) -> Result<(), ControlError> {
-        let key = match self.filters.clauses().last() {
-            Some(last) => last.key + 1,
-            None => 1,
-        };
-        self.filters
-            .add(key, Field::Number(1), Operator::Greater, "15")
     }
 }
 fn apply_list(list: &mut Choices<'_>, intent: Intent, text: &str) -> Result<(), ControlError> {

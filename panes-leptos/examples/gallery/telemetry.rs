@@ -1,0 +1,1 @@
+../../../panes-charts/examples/shared/gallery.rs

@@ -31,6 +31,7 @@ pub enum Mark {
 /// A leaf of a widget. Password text contains mask glyphs only.
 pub struct Part {
     pub text: Box<str>,
+    pub accessible_name: Option<Box<str>>,
     pub mark: Mark,
     pub intent: Option<Intent>,
     pub selected: bool,
@@ -44,6 +45,7 @@ impl Part {
     pub(crate) fn new(text: impl Into<Box<str>>, mark: Mark) -> Self {
         Self {
             text: text.into(),
+            accessible_name: None,
             mark,
             intent: None,
             selected: false,

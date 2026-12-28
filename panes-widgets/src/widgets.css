@@ -23,8 +23,8 @@
 [data-widget] input[role=switch]:checked {background:#008361}
 [data-widget] input[role=switch]:checked::before {transform:translateX(.9em)}
 [data-widget] :is(input[type=range],progress) {flex:1;width:0;padding:0}
-[data-widget] [aria-expanded]::before {content:"▸ ";font-weight:bold}
-[data-widget] [aria-expanded=true]::before {content:"▾ "}
+[data-widget] button[aria-expanded]::before {content:"▸ ";font-weight:bold}
+[data-widget] button[aria-expanded=true]::before {content:"▾ "}
 [data-widget] output {font:inherit;font-variant-numeric:tabular-nums;margin:0}
 [data-widget] .pw-metric {font-size:1.35em;font-weight:650}
 [data-widget] .pw-badge {background:var(--pw-fill);border-radius:1em;padding:.2em .7em}

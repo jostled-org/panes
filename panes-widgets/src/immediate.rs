@@ -37,7 +37,13 @@ impl Widget {
                 egui::pos2(bounds.x, bounds.y),
                 egui::vec2(bounds.w, bounds.h),
             );
-            let child = UiBuilder::new().id_salt((self.key, index)).max_rect(target);
+            let salt = match (self.structure, part.intent) {
+                (crate::Structure::Grid { .. }, Some(Intent::Choose(key))) => {
+                    (Some(key), index % self.lines[0].len())
+                }
+                _ => (None, index),
+            };
+            let child = UiBuilder::new().id_salt((self.key, salt)).max_rect(target);
             let mut cell = ui.new_child(child);
             cell.set_clip_rect(ui.clip_rect().intersect(target));
             let response = self.show_part(&mut cell, part);
@@ -72,6 +78,11 @@ impl Widget {
             }
             _ => paint(ui, part, self.state),
         };
+        if let Some(name) = &part.accessible_name {
+            response.widget_info(|| {
+                egui::WidgetInfo::labeled(egui::Role::Button, response.enabled(), name.as_ref())
+            });
+        }
         let changed = match part.mark {
             Mark::Slider(..)
             | Mark::Field

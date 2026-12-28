@@ -41,3 +41,18 @@ impl DateTimePicker {
         )
     }
 }
+
+impl DateTimePicker {
+    pub fn can_adjust(&self, seconds: i64) -> bool {
+        self.value
+            .checked_add(Duration::seconds(seconds))
+            .is_some_and(|t| (self.start..=self.end).contains(&t))
+    }
+    pub fn apply(&mut self, intent: crate::Intent, text: &str) -> Result<(), ControlError> {
+        match intent {
+            crate::Intent::Edit => self.type_value(text),
+            crate::Intent::AdjustSeconds(seconds) => self.advance(Duration::seconds(seconds)),
+            _ => Err(ControlError::InvalidValue),
+        }
+    }
+}

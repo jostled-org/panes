@@ -33,10 +33,10 @@ function showFocus(activated) {
 
 function renderDialog() {
   const selected = board.active()
-  if (selected === undefined) return dialog.close()
+  if (selected === undefined) return modal.close()
   get('station').textContent = board.label(selected)
   get('metric').textContent = board.metric()
-  if (!dialog.open) dialog.showModal()
+  modal.open()
 }
 
 function dispatch(command, key = 0) {
@@ -92,16 +92,13 @@ get('demo').addEventListener('click', event => {
   const button = event.target.closest('button[data-key]')
   if (button) dispatch(event.pointerType === 'touch' ? 'touch' : 'pointer', Number(button.dataset.key))
 })
-dialog.addEventListener('cancel', event => {
-  event.preventDefault()
-  dispatch('dismiss')
-})
+const modal = bindModal(dialog, () => dispatch("dismiss"), () => target(board.current()))
 new ResizeObserver(([entry]) => {
   const scale = parseFloat(getComputedStyle(filter).fontSize) / 16
   board.resize(entry.contentRect.width, Math.max(innerHeight, 320), scale)
 }).observe(get('demo'))
 
-import { bindWidgets } from './widgets.js'
+import { bindWidgets, bindModal, bindGrid } from './widgets.js'
 
 const gallery = new Gallery()
 const styles = document.createElement('style')
@@ -128,7 +125,7 @@ function sampleAction(id, index, value, target) {
     const intent = gallery.send(key, index, value)
     get('event').textContent = previews.get(key).previousElementSibling.textContent + ' · ' + intent
     target.removeAttribute('aria-invalid')
-    if (intent === 'Dismiss') return dismissSample(key)
+    if (intent === 'Dismiss' && key !== 39) return dismissSample(key)
     if (target.type === 'range' || (intent === 'Edit' && ![24,32].includes(key))) return
     const caret = target.selectionStart
     drawSample(key)
@@ -162,6 +159,10 @@ gallery.names().forEach((name, index) => {
 })
 drawSamples()
 bindWidgets(get('samples'),sampleAction)
+bindGrid(get("samples"),(key,column,delta)=>{
+  try {gallery.grid_action(column,delta); drawSample(Number(key))}
+  catch(error){get("event").textContent=String(error)}
+})
 get('layout').onchange = drawSamples
 window.addEventListener('resize', () => {
   if (positioned()) drawSamples()

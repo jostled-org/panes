@@ -118,6 +118,10 @@ Choose an adapter for your renderer.
 
 [`panes-widgets`](https://github.com/jostled-org/panes/tree/main/panes-widgets) renders the same 39 control definitions through FemtoVG, Ratatui, egui, CSS or WASM. Select the integrations with Cargo features. The web integrations share accessible HTML and use either CSS layout or positions resolved in Rust. Disable default features to use widgets without FemtoVG.
 
+[`panes-charts`](panes-charts/README.md) resolves ten chart and time-navigation components for the same five exporters. It supports linked inspection, thresholds, live updates and bounded history. Use the headless API on its own or combine charts and widgets in one layout.
+
+[`panes-leptos`](panes-leptos/README.md) provides reactive layouts for Leptos CSR. Enable `widgets` for all 39 controls and `charts` for SVG and Canvas 2D plots. The gallery shows how to connect them with Rust signals and typed callbacks.
+
 See the [demo app](https://github.com/jostled-org/p3-demo) for a working ratatui example, or try the [live wasm demo](https://jostled-org.github.io/p3-demo/wasm/).
 
 For ratatui, `panes_ratatui::resolve()` handles the f32→u16 terminal cell conversion automatically — no manual quantization:

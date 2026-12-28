@@ -1,3 +1,4 @@
+use crate::decimal::Decimal;
 use crate::{ControlError, Key, Row};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,6 +17,8 @@ pub enum Operator {
 #[derive(Debug, PartialEq)]
 pub enum Value {
     Number(f64),
+    /// Base-ten input whose digits would be lost by conversion to binary64.
+    Decimal(Box<str>),
     Boolean(bool),
     Text(Box<str>),
 }
@@ -31,12 +34,7 @@ impl Predicate {
     fn parse(field: Field, operator: Operator, raw: &str) -> Result<Value, ControlError> {
         match (field, operator) {
             (Field::Number(_), Operator::Contains) => Err(ControlError::InvalidPredicate),
-            (Field::Number(_), _) => raw
-                .parse()
-                .ok()
-                .filter(|v: &f64| v.is_finite())
-                .map(Value::Number)
-                .ok_or(ControlError::InvalidValue),
+            (Field::Number(_), _) => numeric_value(raw),
             (Field::Boolean(_), Operator::Equal) => raw
                 .parse()
                 .map(Value::Boolean)
@@ -57,20 +55,35 @@ impl Predicate {
             (Value::Text(text), Operator::Contains) => cell.contains(text.as_ref()),
             (Value::Text(text), Operator::Equal) => cell == text.as_ref(),
             (Value::Boolean(value), Operator::Equal) => cell.parse() == Ok(*value),
-            (Value::Number(value), operator) => number_matches(cell, operator, *value),
+            (Value::Number(value), operator) => number_matches(cell, operator, &value.to_string()),
+            (Value::Decimal(value), operator) => number_matches(cell, operator, value),
             _ => false,
         }
     }
 }
-fn number_matches(text: &str, operator: Operator, expected: f64) -> bool {
-    let parsed = match text.parse::<f64>() {
-        Ok(v) if v.is_finite() => v,
+fn numeric_value(raw: &str) -> Result<Value, ControlError> {
+    let decimal = Decimal::parse(raw).ok_or(ControlError::InvalidValue)?;
+    let value = raw.parse::<f64>().map_err(|_| ControlError::InvalidValue)?;
+    if !value.is_finite() {
+        return Err(ControlError::InvalidValue);
+    }
+    if value.abs() >= 9_007_199_254_740_992. {
+        return Ok(Value::Decimal(raw.into()));
+    }
+    match Decimal::parse(&value.to_string()) {
+        Some(n) if decimal.compare(&n).is_eq() => Ok(Value::Number(value)),
+        _ => Ok(Value::Decimal(raw.into())),
+    }
+}
+fn number_matches(text: &str, operator: Operator, expected: &str) -> bool {
+    let order = match (Decimal::parse(text), Decimal::parse(expected)) {
+        (Some(a), Some(b)) => a.compare(&b),
         _ => return false,
     };
     match operator {
-        Operator::Less => parsed < expected,
-        Operator::Greater => parsed > expected,
-        Operator::Equal => parsed == expected,
+        Operator::Less => order.is_lt(),
+        Operator::Greater => order.is_gt(),
+        Operator::Equal => order.is_eq(),
         Operator::Contains => false,
     }
 }

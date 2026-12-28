@@ -64,6 +64,12 @@ impl<'a> Grid<'a> {
     pub fn window(&self) -> &[Row<'a>] {
         &self.rows[window(self.rows.len(), self.first, self.capacity)]
     }
+    pub fn first_row(&self) -> usize {
+        self.first
+    }
+    pub fn row_count(&self) -> usize {
+        self.rows.len()
+    }
     pub fn widths(&self) -> &[f32] {
         &self.widths
     }
@@ -121,5 +127,54 @@ impl<'a> Grid<'a> {
         let key = self.rows.get(next)?.key;
         self.focus(key);
         Some(key)
+    }
+}
+
+impl Grid<'_> {
+    /// Scroll by rows or resize in logical units. Never transfer keyboard focus on scroll.
+    pub fn apply(&mut self, intent: crate::Intent) -> Result<(), ControlError> {
+        match intent {
+            crate::Intent::Scroll(delta) => {
+                self.first = window(
+                    self.rows.len(),
+                    self.first.saturating_add_signed(delta),
+                    self.capacity,
+                )
+                .start;
+                Ok(())
+            }
+            crate::Intent::ResizeColumn(index, delta) => {
+                let width = self.widths.get(index).ok_or(ControlError::InvalidColumn)?;
+                self.resize_column(index, *width + delta as f32)
+            }
+            crate::Intent::Choose(key) if self.select(key) => Ok(()),
+            _ => Err(ControlError::InvalidValue),
+        }
+    }
+}
+impl crate::Widget {
+    /// Place alongside a virtualized grid so scrolling never changes the focused cell.
+    pub fn grid_controls(key: Key, name: &str, grid: &Grid<'_>) -> Self {
+        use crate::{Intent, Kind, Part};
+        let mut view = Self::new(key, name, Kind::Group);
+        view.push([
+            Part::button("Previous row", Intent::Scroll(-1)).disabled(grid.first == 0),
+            Part::button("Next row", Intent::Scroll(1))
+                .disabled(grid.first + grid.window().len() >= grid.row_count()),
+        ]);
+        for (index, width) in grid.widths.iter().enumerate() {
+            view.push([-10, 10].map(|step| {
+                let verb = match step < 0 {
+                    true => "Narrow",
+                    false => "Widen",
+                };
+                Part::button(
+                    format!("{verb} column {}", index + 1),
+                    Intent::ResizeColumn(index, step),
+                )
+                .disabled(*width + step as f32 <= 0.)
+            }));
+        }
+        view
     }
 }

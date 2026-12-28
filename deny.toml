@@ -1,7 +1,8 @@
 [advisories]
-# FemtoVG 0.29.1 requires both crates for textlayout. Remove each
-# exception when upstream replaces the corresponding dependency.
+# Remove each exception when upstream replaces the dependency.
 ignore = [
+    # CI checks that pruning leptos removes every path to paste.
+    { id = "RUSTSEC-2024-0436", reason = "Leptos CSR 0.8 requires the archived paste proc macro. Only permitted through leptos in panes-leptos." },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser is unmaintained and required by FemtoVG and rustybuzz" },
     { id = "RUSTSEC-2026-0206", reason = "rustybuzz is unmaintained and required by FemtoVG textlayout" },
 ]
@@ -12,6 +13,7 @@ exceptions = [{ crate = "libloading@0.8.9", allow = ["ISC"] }]
 allow = [
     "MIT",
     "Apache-2.0",
+    "CC0-1.0",
     "Unicode-3.0",
     "Zlib",
     "BSD-2-Clause",

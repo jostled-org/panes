@@ -1,0 +1,1 @@
+../../../panes-widgets/examples/shared/widgets.rs

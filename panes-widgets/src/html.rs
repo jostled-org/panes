@@ -1,4 +1,5 @@
 use crate::{Alignment, Checkbox, Kind, Mark, Part, State, Widget};
+use crate::{Intent, Order, Structure};
 use std::fmt::Write;
 
 pub const WIDGET_CSS: &str = include_str!("widgets.css");
@@ -51,13 +52,20 @@ impl Widget {
             }
             _ => "group",
         };
+        let (role, collection) = match self.structure {
+            Structure::Table(_) => ("table", String::new()),
+            Structure::TreeGrid => ("treegrid", String::new()),
+            Structure::Grid { total, .. } => ("grid", format!(" aria-rowcount=\"{total}\"")),
+            Structure::Plain => (role, String::new()),
+        };
         let mut output = format!(
-            "<div data-widget=\"{}\" role=\"{role}\" aria-label=\"{name}\"{extra}>",
+            "<div data-widget=\"{}\" role=\"{role}\" aria-label=\"{name}\"{extra}{collection}>",
             self.key
         );
         let mut index = 0;
-        for row in self.rows() {
-            output.push_str("<div class=\"pw-row\">");
+        for (i, row) in self.rows().enumerate() {
+            let attrs = row_attrs(self.structure, i, row);
+            write!(output, "<div class=\"pw-row\"{attrs}>").ok();
             for part in row {
                 self.element(&mut output, part, index, &name);
                 index += 1;
@@ -77,7 +85,8 @@ impl Widget {
             _ if !self.enabled() || part.disabled => attrs.push_str(" disabled"),
             _ => {}
         }
-        write!(html,"<div class=\"pw-cell\" data-tone=\"{:?}\" data-selected=\"{}\" style=\"flex-grow:{}\">",part.tone,part.selected,part.weight).ok();
+        let semantics = cell_attrs(self.structure, part);
+        write!(html,"<div class=\"pw-cell\"{semantics} data-tone=\"{:?}\" data-selected=\"{}\" style=\"flex-grow:{}\">",part.tone,part.selected,part.weight).ok();
         let element = match part.mark {
             Mark::Field | Mark::Password | Mark::Number | Mark::Date | Mark::Multiline => {
                 field(part.mark, &attrs, name, &text)
@@ -160,9 +169,62 @@ fn button(part: &Part, attrs: &str, name: &str, text: &str) -> String {
     let extra = match part.mark {
         Mark::Icon => format!("aria-label=\"{name}\""),
         Mark::Tab => format!("role=\"tab\" aria-selected=\"{}\"", part.selected),
-        Mark::Disclosure(open) => format!("aria-label=\"{name} {text}\" aria-expanded=\"{open}\""),
+        Mark::Disclosure(open) => disclosure(part, open, name, text),
         Mark::Cell | Mark::Link | Mark::Option => format!("aria-pressed=\"{}\"", part.selected),
         _ => String::new(),
     };
     format!("<button type=\"button\" {attrs} {extra}>{text}</button>")
+}
+fn disclosure(part: &Part, open: bool, name: &str, text: &str) -> String {
+    let label = match &part.accessible_name {
+        Some(label) => escape(label),
+        None => format!("{name} {text}"),
+    };
+    format!("aria-label=\"{label}\" aria-expanded=\"{open}\"")
+}
+
+fn row_attrs(structure: Structure, index: usize, row: &[Part]) -> String {
+    let mut attrs = match structure {
+        Structure::Plain => return String::new(),
+        Structure::Table(_) => " role=\"row\"".to_owned(),
+        Structure::Grid { first, .. } => {
+            format!(" role=\"row\" aria-rowindex=\"{}\"", first + index + 1)
+        }
+        Structure::TreeGrid => format!(" role=\"row\" aria-level=\"{}\"", row[0].depth + 1),
+    };
+    if let Some(Intent::Choose(key)) = row.last().and_then(|p| p.intent) {
+        write!(attrs, " data-row-key=\"{key}\"").ok();
+    }
+    if matches!(structure, Structure::Grid { .. } | Structure::TreeGrid) {
+        write!(
+            attrs,
+            " aria-selected=\"{}\"",
+            row.iter().any(|p| p.selected)
+        )
+        .ok();
+    }
+    if let Mark::Disclosure(open) = row[0].mark {
+        write!(attrs, " aria-expanded=\"{open}\"").ok();
+    }
+    attrs
+}
+fn cell_attrs(structure: Structure, part: &Part) -> String {
+    match (structure, part.mark) {
+        (Structure::Plain, _) => String::new(),
+        (Structure::Table(order), Mark::Heading) => header_attrs(order, part.intent),
+        (Structure::Table(_), _) => " role=\"cell\"".to_owned(),
+        _ => " role=\"gridcell\"".to_owned(),
+    }
+}
+fn header_attrs(order: Option<(usize, Order)>, intent: Option<Intent>) -> String {
+    let sort = match (order, intent) {
+        (Some((i, Order::Ascending)), Some(Intent::Sort(j))) if i == j => {
+            " aria-sort=\"ascending\""
+        }
+        (Some((i, Order::Descending)), Some(Intent::Sort(j))) if i == j => {
+            " aria-sort=\"descending\""
+        }
+        _ => "",
+    };
+    format!(" role=\"columnheader\"{sort}")
 }

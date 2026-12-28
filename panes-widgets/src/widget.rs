@@ -16,7 +16,27 @@ pub enum Intent {
     Page(usize),
     Remove(Key),
     Add,
+    Commit,
+    NextField,
+    NextOperator,
+    AdjustSeconds(i64),
+    Scroll(isize),
+    ResizeColumn(usize, i32),
     Follow(bool),
+}
+
+/// Collection semantics for accessibility bridges and reactive renderers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Structure {
+    #[default]
+    Plain,
+    Table(Option<(usize, crate::Order)>),
+    TreeGrid,
+    Grid {
+        first: usize,
+        total: usize,
+        focus: Option<(Key, usize)>,
+    },
 }
 
 /// A renderer-independent snapshot. Rebuild it from the model when data changes.
@@ -26,6 +46,7 @@ pub struct Widget {
     pub kind: Kind,
     pub state: State,
     pub focused: bool,
+    pub structure: Structure,
     pub(crate) cursor: Option<usize>,
     pub(crate) lines: Vec<Box<[Part]>>,
     #[cfg(feature = "egui")]
@@ -40,6 +61,7 @@ impl Widget {
             kind,
             state: State::Ready,
             focused: false,
+            structure: Structure::Plain,
             cursor: None,
             lines: Vec::new(),
             #[cfg(feature = "egui")]
@@ -132,6 +154,9 @@ impl Widget {
         self.cursor = index;
     }
     pub fn cursor(&self) -> Option<usize> {
+        if matches!(self.structure, Structure::Grid { focus: Some(_), .. }) {
+            return self.cursor;
+        }
         self.cursor
             .or_else(|| self.parts().position(|part| self.intent(part).is_some()))
     }

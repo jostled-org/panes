@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panes · Chart gallery</title>
+<style>
+@font-face{font-family:Lexend;src:url(lexend.ttf)}
+:root{color-scheme:dark;--bg:#09131e;--ink:#eff4fa;--line:#364a5e;--accent:#9ff6ce}
+:root.light{color-scheme:light;--bg:#f7faf9;--ink:#182737;--line:#c6d6de;--accent:#0a4e41}
+body{font:14px Lexend,system-ui;background:var(--bg);color:var(--ink);max-width:1120px;margin:auto;padding:2vw}
+h1{font-size:clamp(22px,4vw,36px);font-weight:500;margin:.6em 0}
+nav,form{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,input,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--bg);padding:8px;border-radius:7px;cursor:pointer}
+input[type=number]{width:5em}
+button:hover,:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+output{color:var(--accent)}
+#readout{display:block;min-height:2em;margin:1em 0}
+#dashboard{position:relative;height:164px;margin:16px 0;border-block:1px solid var(--line)}
+#dashboard>[data-pane-root]{height:100%}
+#dashboard [data-pane]{min-width:0;overflow:hidden}
+#gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+article [data-pane-root],article [data-pane]{height:100%;min-width:0}
+article{position:relative;height:184px;min-width:0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+svg{display:block;touch-action:none}
+footer{padding:20px 0;line-height:1.6}
+</style>
+<h1>Station telemetry</h1>
+<nav><select aria-label="Layout" id="layout"><option>CSS</option><option>WASM</option></select>
+<button data-action="theme">Switch theme</button><button data-action="append">Append sample</button>
+<button data-action="preset" data-step="6">Last 6</button><button data-action="latest">Live</button>
+<button data-action="reset">Reset</button><output id="mode"></output></nav>
+<div id="dashboard"></div>
+<form><label>Start <input type="number" step="any" id="start" required></label>
+<label>End <input type="number" step="any" id="end" required></label><button>Inspect range</button>
+<button type="button" data-action="zoom" data-step="2">Zoom in</button>
+<button type="button" data-action="zoom" data-step="0.5">Zoom out</button></form>
+<output id="readout" aria-live="polite">Use arrow keys to inspect values. Press Enter to select.</output>
+<main id="gallery"></main>
+<footer>Drag the range handles or use Left and Right to pan. Hold Shift to adjust the start or Alt to adjust the end. Escape clears the selection.</footer>
+<script type="module" src="app.js"></script>
+</html>

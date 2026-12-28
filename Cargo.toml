@@ -24,7 +24,7 @@ toml = { version = "1", optional = true }
 workspace = true
 
 [workspace]
-members = [".", "panes-ratatui", "panes-egui", "panes-css", "panes-wasm", "panes-femtovg", "panes-widgets"]
+members = [".", "panes-ratatui", "panes-egui", "panes-css", "panes-wasm", "panes-femtovg", "panes-widgets", "panes-charts", "panes-leptos"]
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

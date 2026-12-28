@@ -7,11 +7,12 @@ use crate::{
 impl Widget {
     pub fn table(key: Key, name: &str, headers: &[&str], table: &Table<'_>) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
+        view.structure = crate::Structure::Table(table.ordering());
         view.push(
             headers
                 .iter()
                 .enumerate()
-                .map(|(index, title)| header(title, index, table.ordering())),
+                .map(|(index, title)| header(title, index, table)),
         );
         for row in table.rows() {
             view.push(cells(*row, table.selected(), &[]));
@@ -20,6 +21,11 @@ impl Widget {
     }
     pub fn grid(key: Key, name: &str, grid: &Grid<'_>) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
+        view.structure = crate::Structure::Grid {
+            first: grid.first_row(),
+            total: grid.row_count(),
+            focus: grid.focused_cell(),
+        };
         for row in grid.window() {
             view.push(cells(*row, grid.selected(), grid.widths()));
         }
@@ -34,9 +40,10 @@ impl Widget {
     /// Additional branch columns become tree grid cells.
     pub fn tree(key: Key, name: &str, tree: &Tree<'_>) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
+        view.structure = crate::Structure::TreeGrid;
         for branch in tree.visible() {
             let row = branch.row;
-            let indent = tree_indent(tree, row.key, branch.depth);
+            let indent = tree_indent(tree, row, branch.depth);
             view.push(std::iter::once(indent).chain(cells(row, tree.selected(), &[])));
         }
         view.choose_cursor(tree.focused());
@@ -110,14 +117,23 @@ impl Widget {
         view
     }
     pub fn filter_builder(key: Key, name: &str, fields: &[&str], filter: &FilterBuilder) -> Self {
+        Self::filter_rows(key, name, filter, |clause| predicate(fields, clause))
+            .line(Part::button("+ Add filter", Intent::Add))
+    }
+    pub(crate) fn filter_rows(
+        key: Key,
+        name: &str,
+        filter: &FilterBuilder,
+        label: impl Fn(&Predicate) -> String,
+    ) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
         for clause in filter.clauses() {
             view.push([
-                Part::text(predicate(fields, clause)).weight(1.75),
+                Part::text(label(clause)).weight(1.75),
                 Part::button("Remove", Intent::Remove(clause.key)),
             ]);
         }
-        view.line(Part::button("+ Add filter", Intent::Add))
+        view
     }
     pub fn breadcrumbs(key: Key, name: &str, path: &Breadcrumbs<'_>) -> Self {
         let mut view = Self::new(key, name, Kind::Group);
@@ -181,15 +197,34 @@ fn cells<'a>(
             .action(Intent::Choose(row.key))
     })
 }
-fn tree_indent(tree: &Tree<'_>, key: Key, depth: usize) -> Part {
+fn tree_indent(tree: &Tree<'_>, row: Row<'_>, depth: usize) -> Part {
+    let key = row.key;
     let part = match tree.has_children(key) {
-        true => Part::new("", Mark::Disclosure(tree.expanded(key))).action(Intent::Expand(key)),
+        true => disclosure(tree, row),
         false => Part::text(""),
     };
     part.depth(depth).weight(0.16 + depth.min(8) as f32 * 0.10)
 }
-fn header(title: &str, index: usize, order: Option<(usize, Order)>) -> Part {
-    let arrow = match order {
+fn disclosure(tree: &Tree<'_>, row: Row<'_>) -> Part {
+    let key = row.key;
+    let expanded = tree.expanded(key);
+    let verb = match expanded {
+        true => "Collapse",
+        false => "Expand",
+    };
+    let label = match row.cells.iter().find(|s| !s.trim().is_empty()) {
+        Some(name) => format!("{verb} {name}"),
+        None => format!("{verb} row {key}"),
+    };
+    let mut button = Part::new("", Mark::Disclosure(expanded)).action(Intent::Expand(key));
+    button.accessible_name = Some(label.into_boxed_str());
+    button
+}
+fn header(title: &str, index: usize, table: &Table<'_>) -> Part {
+    if !table.sortable(index) {
+        return Part::new(title, Mark::Heading);
+    }
+    let arrow = match table.ordering() {
         Some((id, Order::Ascending)) if id == index => " ↑",
         Some((id, Order::Descending)) if id == index => " ↓",
         _ => "",
@@ -204,10 +239,13 @@ fn predicate(fields: &[&str], clause: &Predicate) -> String {
         Some(&name) => name,
         None => "Field",
     };
+    predicate_label(name, clause)
+}
+pub(crate) fn predicate_label(name: &str, clause: &Predicate) -> String {
     let value = match &clause.value {
         Value::Number(number) => number.to_string(),
         Value::Boolean(flag) => flag.to_string(),
-        Value::Text(text) => text.to_string(),
+        Value::Text(text) | Value::Decimal(text) => text.to_string(),
     };
     let operator = match clause.operator {
         crate::Operator::Equal => "=",
