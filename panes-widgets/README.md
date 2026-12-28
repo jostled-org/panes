@@ -153,6 +153,37 @@ validate edits, and which business action to run.
 See `examples/shared/widgets.rs` for all 39 definitions and the example's
 event handling. `tests/exporters.rs` exercises each renderer.
 
+### Use a terminal theme
+
+With the `ratatui` feature, convert a `palette-core` 0.16 palette once when
+the theme changes. `TerminalStyle::from` accepts a borrowed `Palette` or
+`ResolvedPalette`. Use the latter to supply your own fallback colors.
+
+```rust
+# #[cfg(feature = "ratatui")]
+# {
+use panes_widgets::{TerminalStyle, Widget};
+use ratatui::{buffer::Buffer, layout::Rect};
+
+let palette = palette_core::load_preset("catppuccin").unwrap();
+let style = TerminalStyle::from(&palette);
+let view = Widget::button(7, "Apply").focused(true);
+let layout = panes::Layout::row(["actions"])?;
+let area = Rect::new(0, 0, 32, 1);
+let panels = panes_ratatui::resolve_layout(&layout, area)?;
+let mut screen = Buffer::empty(area);
+style.render(&panels, &mut screen, |_| Some(&view));
+# }
+# Ok::<(), panes::PaneError>(())
+```
+
+For one control, call `frame.render_widget(style.widget(&view), area)`.
+The palette supplies base text and background, focus and selection surfaces,
+and semantic colors. Accent uses `semantic.info`. Disabled and busy controls
+use `base.foreground_dark`. You can override individual style fields before
+drawing. The original `render_terminal` and `&Widget` paths keep their ANSI
+defaults. No terminal backend is selected for the host.
+
 ### Style native rows and supply images
 
 With `femtovg`, use the same `CanvasStyle` for drawing and input. The default

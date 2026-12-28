@@ -1,25 +1,47 @@
 use crate::fitting::{fit_infallible, value_width};
-use crate::{Alignment, Checkbox, Mark, Part, State, Tone, Widget};
+use crate::{Alignment, Checkbox, Mark, Part, TerminalStyle, Widget};
 use panes::PanelId;
 use panes_ratatui::TerminalFrame;
 use ratatui::{
     buffer::Buffer,
     layout::{Alignment as Align, Rect},
-    style::{Color, Modifier, Style},
+    style::Style,
     widgets::{Clear, Paragraph, Widget as Draw, Wrap},
 };
 
-/// Draw controls in resolved terminal panels. A single &Widget also implements Ratatui's Widget.
+/// Draw with the default ANSI colors. Use [TerminalStyle::render] for a themed frame.
 pub fn render_terminal<'a>(
     frame: &TerminalFrame<'_>,
     buffer: &mut Buffer,
-    mut lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
+    lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
 ) {
-    for panel in frame.panels() {
-        if let Some(view) = lookup(panel.id) {
-            view.render(panel.rect, buffer);
+    TerminalStyle::default().render(frame, buffer, lookup);
+}
+
+impl TerminalStyle {
+    /// Draw every mapped panel with this style, leaving unmapped panels untouched.
+    pub fn render<'a>(
+        &self,
+        frame: &TerminalFrame<'_>,
+        buffer: &mut Buffer,
+        mut lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
+    ) {
+        for panel in frame.panels() {
+            if let Some(view) = lookup(panel.id) {
+                self.widget(view).render(panel.rect, buffer);
+            }
         }
     }
+
+    /// Borrow a widget for a single Ratatui `Frame::render_widget` call.
+    pub fn widget<'a>(&'a self, view: &'a Widget) -> impl Draw + 'a {
+        StyledWidget { style: self, view }
+    }
+}
+
+struct StyledWidget<'a> {
+    style: &'a TerminalStyle,
+    view: &'a Widget,
 }
 
 fn logical(area: Rect) -> panes::Rect {
@@ -69,34 +91,25 @@ fn quantize(area: panes::Rect) -> Rect {
 
 impl Draw for &Widget {
     fn render(self, area: Rect, buffer: &mut Buffer) {
-        let clip = area.intersection(buffer.area);
-        Clear.render(clip, buffer);
-        let cursor = self.cursor();
-        for (index, (bounds, part)) in self.layout(logical(area)).enumerate() {
-            let rect = quantize(bounds).intersection(clip);
-            let focused = self.focused && cursor == Some(index);
-            paint(buffer, rect, part, style(self.state, part, focused));
-        }
+        TerminalStyle::default().widget(self).render(area, buffer);
     }
 }
-fn style(state: State, part: &Part, focused: bool) -> Style {
-    let color = match (state, part.tone) {
-        (State::Disabled | State::Busy, _) => Color::DarkGray,
-        _ if part.disabled => Color::DarkGray,
-        (State::Invalid, _) | (_, Tone::Error) => Color::LightRed,
-        (_, Tone::Neutral) if part.selected && !focused => Color::Cyan,
-        (_, Tone::Accent) => Color::Cyan,
-        (_, Tone::Success) => Color::Green,
-        (_, Tone::Warning) => Color::Yellow,
-        _ => Color::Reset,
-    };
-    let base = Style::default().fg(color);
-    match part.mark {
-        _ if focused => base.add_modifier(Modifier::REVERSED | Modifier::BOLD),
-        _ if part.selected => base.add_modifier(Modifier::UNDERLINED),
-        Mark::Heading | Mark::Badge | Mark::Metric => base.add_modifier(Modifier::BOLD),
-        Mark::Link | Mark::Tab => base.add_modifier(Modifier::UNDERLINED),
-        _ => base,
+
+impl Draw for StyledWidget<'_> {
+    fn render(self, area: Rect, buffer: &mut Buffer) {
+        let clip = area.intersection(buffer.area);
+        Clear.render(clip, buffer);
+        if self.view.lines.is_empty() {
+            buffer.set_style(clip, self.style.base);
+            return;
+        }
+        let cursor = self.view.cursor();
+        for (index, (bounds, part)) in self.view.layout(logical(area)).enumerate() {
+            let rect = quantize(bounds).intersection(clip);
+            let focused = self.view.focused && cursor == Some(index);
+            let style = self.style.part(self.view.state, part, focused);
+            paint(buffer, rect, part, style);
+        }
     }
 }
 fn paint(buffer: &mut Buffer, rect: Rect, part: &Part, style: Style) {
@@ -128,6 +141,9 @@ fn fit_columns(text: &str, limit: f32) -> std::borrow::Cow<'_, str> {
     }
 }
 fn pair(buffer: &mut Buffer, rect: Rect, name: &str, value: &str, style: Style) {
+    if style.bg.is_some() {
+        buffer.set_style(rect, style);
+    }
     let available = f32::from(rect.width.saturating_sub(1));
     let width = value_width(available, columns(name), columns(value)).ceil();
     let left = fit_columns(name, available - width);

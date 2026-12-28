@@ -92,6 +92,10 @@ pub use window::window;
 mod terminal;
 #[cfg(feature = "ratatui")]
 pub use terminal::render_terminal;
+#[cfg(feature = "ratatui")]
+mod terminal_style;
+#[cfg(feature = "ratatui")]
+pub use terminal_style::TerminalStyle;
 #[cfg(feature = "egui")]
 mod immediate;
 #[cfg(feature = "egui")]
