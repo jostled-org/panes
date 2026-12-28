@@ -1182,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "panes"
-version = "0.25.0"
+version = "0.25.1"
 dependencies = [
  "criterion",
  "ratatui",
@@ -1249,7 +1249,7 @@ dependencies = [
 
 [[package]]
 name = "panes-widgets"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "femtovg",

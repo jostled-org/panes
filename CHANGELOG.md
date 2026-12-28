@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.25.1](https://github.com/jostled-org/panes/compare/panes-v0.25.0...panes-v0.25.1) - 2026-12-28
+
+### Added
+
+- *(panes-widgets)* render 39 controls across all five exporters
+- *(panes-widgets)* import the crate and add 39 shared controls
+
 ## [0.25.0](https://github.com/jostled-org/panes/compare/panes-v0.24.1...panes-v0.25.0) - 2026-12-16
 
 ### Other
