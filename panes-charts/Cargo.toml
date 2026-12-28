@@ -18,16 +18,16 @@ wasm = ["dep:panes-wasm", "panes-widgets?/wasm"]
 widgets = ["dep:panes-widgets"]
 
 [dependencies]
-panes-widgets = { version = "0.1", path = "../panes-widgets", default-features = false, optional = true }
+panes-widgets = { version = "0.2", path = "../panes-widgets", default-features = false, optional = true }
 thiserror = "2"
-panes = { version = "0.25", path = ".." }
-panes-css = { version = "0.14", path = "../panes-css", optional = true }
-panes-wasm = { version = "0.7", path = "../panes-wasm", optional = true }
+panes = { version = "0.26", path = ".." }
+panes-css = { version = "0.15", path = "../panes-css", optional = true }
+panes-wasm = { version = "0.8", path = "../panes-wasm", optional = true }
 panes-egui = { version = "0.9", path = "../panes-egui", optional = true }
 panes-ratatui = { version = "0.6", path = "../panes-ratatui", optional = true }
 egui = { version = "0.38", default-features = false, optional = true }
 ratatui = { version = "0.30", default-features = false, optional = true }
-panes-femtovg = { version = "0.1.1", path = "../panes-femtovg", optional = true }
+panes-femtovg = { version = "0.1.2", path = "../panes-femtovg", optional = true }
 femtovg = { version = "0.29.1", default-features = false, features = ["textlayout"], optional = true }
 
 [target.'cfg(target_arch = "wasm32")'.dev-dependencies]

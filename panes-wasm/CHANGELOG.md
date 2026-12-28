@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.0](https://github.com/jostled-org/panes/compare/panes-wasm-v0.7.3...panes-wasm-v0.8.0) - 2026-12-28
+
+### Added
+
+- [**breaking**] add interactive charts and reactive Leptos components
+
 ## [0.7.3](https://github.com/jostled-org/panes/compare/panes-wasm-v0.7.2...panes-wasm-v0.7.3) - 2026-12-16
 
 ### Other
