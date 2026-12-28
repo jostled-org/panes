@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0](https://github.com/jostled-org/panes/compare/panes-widgets-v0.3.0...panes-widgets-v0.4.0) - 2026-12-28
+
+### Added
+
+- *(panes-widgets)* [**breaking**] add choice values, tones and text-colored icons
+
 ## [0.3.0](https://github.com/jostled-org/panes/compare/panes-widgets-v0.2.0...panes-widgets-v0.3.0) - 2026-12-28
 
 ### Added
