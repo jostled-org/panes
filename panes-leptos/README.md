@@ -40,6 +40,48 @@ The measured wrapper uses size containment to prevent child layout from changing
 its dimensions. Resize observers and pixel density listeners follow the mounted
 view's lifetime. See `make_layouts` in [the gallery](examples/leptos_gallery.rs).
 
+### Change panel sizes at viewport breakpoints
+
+`AdaptiveCssPanels` mounts the first layout's children once. Scoped CSS
+media queries change their geometry as the viewport crosses each width.
+This keeps a focused workspace input, its value and its text selection
+in place. Each nested layout needs its own scope number.
+
+```rust
+use leptos::prelude::*;
+use panes::{Layout, PaneError, PanelId, fixed, grow};
+use panes_leptos::AdaptiveCssPanels;
+
+fn dashboard() -> Result<impl IntoView, PaneError> {
+    let row = |width| Layout::row_with([("rail", fixed(width)), ("work", grow(1.))]);
+    let narrow = row(0.)?;
+    let rail = narrow.tree().panels_by_kind("rail").first().copied();
+    let breakpoints = [(0, narrow), (800, row(192.)?)];
+    let panel = move |id: PanelId| match Some(id) == rail {
+        true => view! { <strong>"Stations"</strong> }.into_any(),
+        false => view! { <input aria-label="Filter stations"/> }.into_any(),
+    };
+    Ok(view! {
+        <div style="height:10rem">
+            <AdaptiveCssPanels breakpoints=breakpoints scope=12 panel=panel/>
+        </div>
+    })
+}
+```
+
+Pass a nonempty list of strictly increasing widths in CSS pixels.
+The first layout is the fallback below the second width. With one entry,
+that layout applies at every width. Sizing, gaps and row or column direction
+may change. Keep the same panel IDs, kinds, order and wrapper nesting.
+For example, a zero-width rail keeps its children mounted. The host manages
+modal content and keyboard access to collapsed controls.
+
+The component sends invalid configurations to the nearest Leptos
+`ErrorBoundary` before building children. To check the rules directly,
+call `scoped_adaptive_css(&[(0, &narrow), (800, &wide)], scope)`.
+It returns `Result<String, AdaptivePanelError>` and reports the zero-based
+index of a bad width or incompatible layout.
+
 ## Bind controls
 
 Keep application data in Rust. Create one reactive `Arc<Widget>` snapshot per
@@ -110,6 +152,12 @@ Both consume the same clipped geometry and accessible descriptions. Apply
 `theme_style(theme)` to a common ancestor and use that theme when resolving
 scenes. `STYLES` uses `--pl-bg`, `--pl-ink`, `--pl-grid`, `--pl-accent` and
 `--pl-alert`.
+
+For widgets, set `--pl-success` and `--pl-warning` on the same ancestor,
+for example `style="--pl-success:#198754;--pl-warning:#a15c00"`.
+Success defaults to `--pl-accent`. Warning inherits the surrounding text
+color. Error uses `--pl-alert`. These properties also work in widgets-only
+builds and leave the five chart theme roles unchanged.
 
 Handle `ChartEvent::Inspect` by item and data coordinate. Pointer, touch
 and arrow keys share hit targets. Enter selects, Escape clears. The range

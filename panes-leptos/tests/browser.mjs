@@ -60,6 +60,55 @@ async function layouts(page){
  await page.waitForFunction(w=>document.querySelector('[data-panel]').clientWidth!==w,oldWidth)
  await page.setViewportSize({width:1120,height:800})
 }
+async function adaptive(page){
+ const field=page.locator('#adaptive-search')
+ await field.fill('North Station')
+ await field.evaluate(el=>el.setSelectionRange(2,7,'backward'))
+ const original=await field.elementHandle()
+ for(const [width,rail] of [[1120,192],[799,0],[800,192]]){
+   await page.setViewportSize({width,height:800})
+   const state=await original.evaluate(el=>{
+     const bounds=selector=>document.querySelector(selector).getBoundingClientRect()
+     const outer='#adaptive > [data-panes] > [data-pane-root]'
+     const work=bounds(outer+' > [data-pane="work"]')
+     const root=bounds(outer)
+     const field=el.getBoundingClientRect()
+     return {
+       mounted:el===document.querySelector('#adaptive-search'),
+       focused:el===document.activeElement,
+       value:el.value,selection:[el.selectionStart,el.selectionEnd,el.selectionDirection],
+       rail:bounds(outer+' > [data-pane="rail"]').width,
+       nested:bounds('#adaptive [data-panes="25"] [data-pane="rail"]').width,
+       offset:work.left-root.left,remaining:root.width-work.width,
+       inputOffset:field.left-work.left,inputEnd:work.right-field.right
+     }
+   })
+   assert.deepEqual(state,{mounted:true,focused:true,value:'North Station',
+     selection:[2,7,'backward'],rail,nested:72,offset:rail,remaining:rail,
+     inputOffset:72,inputEnd:0})
+ }
+ await original.dispose()
+ await page.setViewportSize({width:1120,height:800})
+}
+async function tones(page){
+ const colors=await page.locator('main').evaluate(host=>{
+   const sample=()=>['Accent','Success','Warning','Error'].map(tone=>
+     getComputedStyle(host.querySelector('#tones [data-tone="'+tone+'"] span')).color)
+   const previous=host.getAttribute('style')
+   host.style.setProperty('--pl-accent','white')
+   host.style.setProperty('--pl-ink','navy')
+   host.style.setProperty('--pl-alert','red')
+   const defaults=sample()
+   host.style.setProperty('--pl-success','green')
+   host.style.setProperty('--pl-warning','orange')
+   const overrides=sample()
+   host.setAttribute('style',previous)
+   return {defaults,overrides}
+ })
+ const white='rgb(255, 255, 255)',red='rgb(255, 0, 0)'
+ assert.deepEqual(colors.defaults,[white,white,'rgb(0, 0, 128)',red])
+ assert.deepEqual(colors.overrides,[white,'rgb(0, 128, 0)','rgb(255, 165, 0)',red])
+}
 async function lifecycle(page){
  const before=await page.evaluate(()=>window.resources())
  const ticks=page.locator('#ticks')
@@ -269,8 +318,9 @@ try{
  for(const set of sets){
   const {page,errors}=await open(set)
   await layouts(page)
+  await adaptive(page)
   await benchmark(page,set)
-  if(['both','widgets'].includes(set)) {await controls(page);await navigation(page)}
+  if(['both','widgets'].includes(set)) {await tones(page);await controls(page);await navigation(page)}
   if(['both','charts'].includes(set)) await charts(page)
   await lifecycle(page)
   assert.equal(await page.locator('#error').innerText(),'')

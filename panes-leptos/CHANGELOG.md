@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add `AdaptiveCssPanels` and `scoped_adaptive_css` for viewport breakpoints that preserve mounted children and input focus.
+- Support independent `--pl-success` and `--pl-warning` widget colors with the original fallbacks.
+
 ## [0.1.1](https://github.com/jostled-org/panes/compare/panes-leptos-v0.1.0...panes-leptos-v0.1.1) - 2026-12-28
 
 ### Other

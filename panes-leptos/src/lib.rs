@@ -1,4 +1,6 @@
 #![doc = include_str!("../README.md")]
+mod adaptive;
+pub use adaptive::{AdaptiveCssPanels, AdaptivePanelError, scoped_adaptive_css};
 mod layout;
 mod viewport;
 pub use layout::{CssPanels, ResolvedPanels, panel_bounds, scoped_css};

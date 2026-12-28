@@ -1,7 +1,7 @@
 #![cfg(target_arch = "wasm32")]
 use leptos::{mount::mount_to_body, prelude::*};
-use panes::Layout;
-use panes_leptos::{CssPanels, Measure, ResolvedPanels, STYLES, Viewport};
+use panes::{Layout, fixed, grow};
+use panes_leptos::{AdaptiveCssPanels, CssPanels, Measure, ResolvedPanels, STYLES, Viewport};
 use std::sync::Arc;
 use wasm_bindgen::prelude::*;
 #[cfg(feature = "widgets")]
@@ -74,6 +74,7 @@ fn layouts(error: RwSignal<String>) -> AnyView {
     }
 }
 fn make_layouts(error: RwSignal<String>) -> Result<AnyView, panes::PaneError> {
+    let adaptive = station_search()?;
     let horizontal = Layout::row(["north", "west"])?;
     let vertical = Layout::col(["north", "west"])?;
     let exact = Layout::row(["left", "right"])?;
@@ -92,7 +93,34 @@ fn make_layouts(error: RwSignal<String>) -> Result<AnyView, panes::PaneError> {
  <div><CssPanels layout=horizontal scope=21 panel=panel/></div>
  <div><CssPanels layout=vertical scope=22 panel=panel/></div>
  <div><Measure on_resize=size><ResolvedPanels frame=frame origin=(7.,5.) panel=panel/></Measure></div>
- </div>}.into_any())
+ </div>{adaptive}}.into_any())
+}
+
+fn station_search() -> Result<impl IntoView, panes::PaneError> {
+    let row = |width| Layout::row_with([("rail", fixed(width)), ("work", grow(1.))]);
+    let narrow = row(0.)?;
+    let rail = narrow.tree().panels_by_kind("rail").first().copied();
+    let breakpoints = [(0, narrow), (800, row(192.)?)];
+    let panel = move |id| match Some(id) == rail {
+        true => view! {<strong>"Station monitor"</strong>}.into_any(),
+        false => search_field().into_any(),
+    };
+    Ok(view! {
+        <div id="adaptive" style="height:3em">
+            <AdaptiveCssPanels breakpoints=breakpoints scope=24 panel=panel/>
+        </div>
+    })
+}
+
+fn search_field() -> Result<impl IntoView, panes::PaneError> {
+    let layout = Layout::row_with([("rail", fixed(72.)), ("work", grow(1.))])?;
+    let label = layout.tree().panels_by_kind("rail").first().copied();
+    let panel = move |id| match Some(id) == label {
+        true => view! {<label for="adaptive-search">"Search"</label>}.into_any(),
+        false => view! {<input id="adaptive-search" style="box-sizing:border-box;width:100%"/>}
+            .into_any(),
+    };
+    Ok(view! {<CssPanels layout=layout scope=25 panel=panel/>})
 }
 
 #[wasm_bindgen]

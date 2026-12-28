@@ -56,7 +56,27 @@ fn build(status: Status) -> Result<AnyView, ControlError> {
         .collect_view();
     let board = board(status)?;
     let grid = virtual_grid(status)?;
-    Ok(view!{<h2>"Station monitor"</h2>{board}<h2>"Control catalog"</h2><section id="catalog" class="samples">{catalog}</section>{grid}}.into_any())
+    Ok(view!{<h2>"Station monitor"</h2>{badges()}{board}<h2>"Control catalog"</h2><section id="catalog" class="samples">{catalog}</section>{grid}}.into_any())
+}
+
+fn badges() -> impl IntoView {
+    use panes_widgets::{Badge, Tone};
+    let tones = [
+        (Tone::Accent, "Selected"),
+        (Tone::Success, "Online"),
+        (Tone::Warning, "Delayed"),
+        (Tone::Error, "Offline"),
+    ];
+    let badges = tones
+        .into_iter()
+        .enumerate()
+        .map(|(index, (tone, text))| {
+            let badge = Widget::badge(100 + index as u64, &Badge { tone, text });
+            let snapshot = RwSignal::new(Arc::new(badge));
+            view! {<Control view=snapshot on_action=Callback::new(drop)/>}
+        })
+        .collect_view();
+    view! {<div id="tones" class="actions">{badges}</div>}
 }
 fn refresh(
     model: &mut Showcase,

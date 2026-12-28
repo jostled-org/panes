@@ -2003,6 +2003,7 @@ dependencies = [
  "panes-charts",
  "panes-css",
  "panes-widgets",
+ "thiserror 2.0.21",
  "time",
  "wasm-bindgen",
  "web-sys",

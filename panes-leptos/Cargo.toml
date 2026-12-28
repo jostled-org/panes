@@ -14,6 +14,7 @@ widgets = ["dep:panes-widgets"]
 charts = ["dep:panes-charts","web-sys/CanvasRenderingContext2d","web-sys/HtmlCanvasElement"]
 
 [dependencies]
+thiserror = "2"
 panes = { version = "0.26", path = ".." }
 panes-css = { version = "0.15", path = "../panes-css" }
 panes-widgets = { version = "0.2", path = "../panes-widgets", optional = true, default-features = false }
