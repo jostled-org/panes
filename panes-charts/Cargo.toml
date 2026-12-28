@@ -1,6 +1,6 @@
 [package]
 name = "panes-charts"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 description = "Interactive, renderer-independent charts for Panes layouts"
 license = "MIT OR Apache-2.0"
@@ -18,7 +18,7 @@ wasm = ["dep:panes-wasm", "panes-widgets?/wasm"]
 widgets = ["dep:panes-widgets"]
 
 [dependencies]
-panes-widgets = { version = "0.2", path = "../panes-widgets", default-features = false, optional = true }
+panes-widgets = { version = "0.3", path = "../panes-widgets", default-features = false, optional = true }
 thiserror = "2"
 panes = { version = "0.26", path = ".." }
 panes-css = { version = "0.15", path = "../panes-css", optional = true }
