@@ -1943,7 +1943,7 @@ dependencies = [
 
 [[package]]
 name = "panes-charts"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "egui",
  "femtovg",
@@ -1996,7 +1996,7 @@ dependencies = [
 
 [[package]]
 name = "panes-leptos"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "leptos",
  "panes",

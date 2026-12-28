@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.1](https://github.com/jostled-org/panes/compare/panes-charts-v0.1.0...panes-charts-v0.1.1) - 2026-12-28
+
+### Other
+
+- release
+
 ## [0.1.0](https://github.com/jostled-org/panes/releases/tag/panes-charts-v0.1.0) - 2026-12-28
 
 ### Added

@@ -22,8 +22,8 @@ time = { version = "0.3.55", default-features = false, features = ["parsing", "f
 panes = { version = "0.26", path = ".." }
 panes-css = { version = "0.15", path = "../panes-css", optional = true }
 panes-wasm = { version = "0.8", path = "../panes-wasm", optional = true }
-panes-egui = { version = "0.9", path = "../panes-egui", optional = true }
-panes-ratatui = { version = "0.6", path = "../panes-ratatui", optional = true }
+panes-egui = { version = "0.9.3", path = "../panes-egui", optional = true }
+panes-ratatui = { version = "0.6.4", path = "../panes-ratatui", optional = true }
 egui = { version = "0.38", default-features = false, optional = true }
 ratatui = { version = "0.30", default-features = false, optional = true }
 panes-femtovg = { version = "0.1.2", path = "../panes-femtovg", optional = true }

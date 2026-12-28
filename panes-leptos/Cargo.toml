@@ -1,6 +1,6 @@
 [package]
 name = "panes-leptos"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Reactive Panes layouts, controls and charts for Leptos CSR"
 license = "MIT OR Apache-2.0"
@@ -17,7 +17,7 @@ charts = ["dep:panes-charts","web-sys/CanvasRenderingContext2d","web-sys/HtmlCan
 panes = { version = "0.26", path = ".." }
 panes-css = { version = "0.15", path = "../panes-css" }
 panes-widgets = { version = "0.2", path = "../panes-widgets", optional = true, default-features = false }
-panes-charts = { version = "0.1", path = "../panes-charts", optional = true, default-features = false }
+panes-charts = { version = "0.1.1", path = "../panes-charts", optional = true, default-features = false }
 leptos = { version = "0.8.23", default-features = false, features = ["csr"] }
 wasm-bindgen = "0.2"
 web-sys = { version = "0.3", features = [
