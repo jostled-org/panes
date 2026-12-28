@@ -76,8 +76,8 @@ impl Widget {
         output
     }
     fn element(&self, html: &mut String, part: &Part, index: usize, name: &str) {
-        let text = escape(&part.text);
         let mut attrs = format!("data-part=\"{index}\"");
+        let text = caption(part, &mut attrs);
         match self.state {
             State::ReadOnly if part.intent == Some(crate::Intent::Edit) => {
                 attrs.push_str(" readonly")
@@ -130,6 +130,17 @@ impl Widget {
         html.push_str(&element);
         html.push_str("</div>");
     }
+}
+fn caption(part: &Part, attrs: &mut String) -> String {
+    let text = escape(&part.text);
+    let value = match &part.value {
+        Some(value) if !value.is_empty() => escape(value),
+        _ => return text,
+    };
+    write!(attrs, " aria-label=\"{text}\" aria-description=\"{value}\"").ok();
+    format!(
+        "<span class=\"pw-pair\"><span>{text}</span><span aria-hidden=\"true\">{value}</span></span>"
+    )
 }
 fn align_name(align: Alignment) -> &'static str {
     match align {

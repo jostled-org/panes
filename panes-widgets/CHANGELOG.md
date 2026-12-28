@@ -11,10 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(panes-widgets)* [**breaking**] style native rows, add images and clamp labels
-
-### Added
-
 - [**breaking**] Add `TextFlow::Clamp(n)` for captions with a line limit. Exhaustive matches on `TextFlow` need a new arm.
 - Add `CanvasStyle` for native focus fills, ring widths, text and icon sizes, corner radii, gutters and host-provided row images. Existing drawing methods keep their defaults.
 

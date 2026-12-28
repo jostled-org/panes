@@ -152,6 +152,8 @@ impl Widget {
         view.composite = Some(crate::Composite::Menu);
         for entry in menu.entries() {
             view.push([Part::new(entry.name, Mark::Menu)
+                .value(entry.value())
+                .tone(entry.tone)
                 .action(Intent::Choose(entry.key))
                 .disabled(!entry.focusable())]);
         }

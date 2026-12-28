@@ -11,10 +11,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(panes-leptos)* add adaptive panels and independent widget tones
-
-### Added
-
 - Add `AdaptiveCssPanels` and `scoped_adaptive_css` for viewport breakpoints that preserve mounted children and input focus.
 - Support independent `--pl-success` and `--pl-warning` widget colors with the original fallbacks.
 

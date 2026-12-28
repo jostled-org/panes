@@ -81,9 +81,7 @@ impl Widget {
                 true => Checkbox::Checked,
                 false => Checkbox::Unchecked,
             };
-            view.push([Part::new(item.name, Mark::Check(check))
-                .disabled(!item.enabled)
-                .action(Intent::Choose(item.key))]);
+            view.push([Part::choice(*item, Mark::Check(check))]);
         }
         view
     }
@@ -133,8 +131,5 @@ fn choice(list: &Choices<'_>, item: Item<'_>) -> Part {
         ChoiceMode::Commands => Mark::Menu,
         _ => Mark::Option,
     };
-    Part::new(item.name, mark)
-        .selected(selected)
-        .disabled(!item.enabled)
-        .action(Intent::Choose(item.key))
+    Part::choice(item, mark).selected(selected)
 }

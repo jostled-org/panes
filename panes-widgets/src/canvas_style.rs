@@ -16,6 +16,8 @@ pub struct CanvasStyle {
     pub focus: FocusStyle,
     /// Base font size before applying the typeface scale.
     pub text_size: f32,
+    /// Size of a choice row's trailing value before applying the typeface scale.
+    pub value_size: f32,
     pub radius: f32,
     pub ring_width: f32,
     /// Space outside the surface and focus ring.
@@ -34,6 +36,7 @@ impl Default for CanvasStyle {
         Self {
             focus: FocusStyle::Ring,
             text_size: 15.,
+            value_size: 15.,
             radius: 6.,
             ring_width: 2.,
             outer_gutter: 1.,
@@ -69,6 +72,7 @@ impl CanvasStyle {
         };
         Self {
             text_size: size(self.text_size),
+            value_size: size(self.value_size),
             radius: size(self.radius),
             ring_width: size(self.ring_width),
             outer_gutter: size(self.outer_gutter),

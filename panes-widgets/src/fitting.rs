@@ -1,5 +1,23 @@
 use std::borrow::Cow;
 
+/// After gutters and marks, give a long value at least two fifths of the text area.
+#[cfg(any(feature = "femtovg", feature = "ratatui", feature = "egui"))]
+pub(crate) fn value_width(available: f32, name: f32, value: f32) -> f32 {
+    value.min((available - name).max(available * 0.4))
+}
+
+#[cfg(any(feature = "ratatui", feature = "egui"))]
+pub(crate) fn fit_infallible(
+    text: &str,
+    width: f32,
+    measure: impl Fn(&str) -> f32,
+) -> Cow<'_, str> {
+    let Ok(fitted) = fit_text_with(text, width, |s| {
+        Ok::<_, std::convert::Infallible>(measure(s))
+    });
+    fitted
+}
+
 /// Fit a label using the host’s measurement callback. Preserve UTF-8 boundaries.
 pub fn fit_text_with<E>(
     text: &str,

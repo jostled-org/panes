@@ -33,9 +33,7 @@ impl Widget {
             Part::button("Close", Intent::Dismiss),
         ]);
         for item in items {
-            view.push([Part::new(item.name, Mark::Link)
-                .action(Intent::Choose(item.key))
-                .disabled(!item.enabled)]);
+            view.push([Part::choice(*item, Mark::Link)]);
         }
         view
     }

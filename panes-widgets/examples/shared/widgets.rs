@@ -7,6 +7,11 @@ const ITEMS: [Item; 3] = [
     Item::new(2, "East"),
     Item::new(3, "West"),
 ];
+const STATIONS: [Item; 3] = [
+    ITEMS[0].with_value("18 ms"),
+    ITEMS[1].with_value("32 ms").with_tone(Tone::Warning),
+    ITEMS[2].with_value("27 ms"),
+];
 const ROWS: [Row; 3] = [
     Row::new(1, &["North", "18"]),
     Row::new(2, &["East", "32"]),
@@ -220,7 +225,11 @@ fn lists() -> Result<Vec<(Key, Choices<'static>)>, ControlError> {
     ]
     .into_iter()
     .map(|(key, mode)| {
-        let mut choices = Choices::new(mode, &ITEMS, Some(1))?;
+        let items = match mode {
+            Sidebar | Radio => &STATIONS,
+            _ => &ITEMS,
+        };
+        let mut choices = Choices::new(mode, items, Some(1))?;
         if mode == Commands {
             choices.open();
         }

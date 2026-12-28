@@ -16,6 +16,26 @@ async function exerciseGallery(page, layout) {
   assert.equal(await widgets.count(), 39)
   assert.ok(await widgets.evaluateAll(views => views.every(view => view.offsetHeight > 0 && view.offsetWidth > 0)))
   const control = key => page.locator('[data-widget="' + key + '"]')
+  const east = control(9).getByRole('button',{name:'East',exact:true})
+  assert.equal(await east.getAttribute('aria-description'),'32 ms')
+  const shares = await east.locator('.pw-pair').evaluate(pair => {
+    const [name,value] = pair.children
+    const share = () => value.offsetWidth / (name.offsetWidth + value.offsetWidth)
+    name.textContent = 'Name'.repeat(60)
+    const shortValue = share()
+    value.textContent = 'Value'.repeat(60)
+    const bothLong = share()
+    const clipped = [name,value].every(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis')
+    name.textContent = 'East'
+    const shortName = share()
+    value.textContent = '32 ms'
+    return {shortValue,bothLong,shortName,clipped}
+  })
+  assert.ok(shares.shortValue < 0.4 && shares.shortName > 0.6, JSON.stringify(shares))
+  assert.ok(shares.clipped && Math.abs(shares.bothLong - 0.4) < 0.01, JSON.stringify(shares))
+  await east.getByText('32 ms').click()
+  assert.equal(await east.getAttribute('aria-pressed'),'true')
+  assert.equal(await control(21).getByRole('radio',{name:'East',exact:true}).getAttribute('aria-description'),'32 ms')
   const check = control(5).getByRole('checkbox')
   const checked = await check.isChecked()
   await check.click()

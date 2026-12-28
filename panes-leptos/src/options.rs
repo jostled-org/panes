@@ -1,6 +1,6 @@
 use crate::{
     RowKey,
-    controls::Cell,
+    controls::{Cell, caption, description},
     fields,
     keyboard::{self, Binding},
 };
@@ -102,12 +102,14 @@ pub fn roving(binding: Binding, kind: Composite) -> impl IntoView {
     aria-label=move||view.with(|w|w.name.to_string())>
     <For each=move||keys(binding) key=|key|*key children=move|key|{
     view!{<button type="button" role=item_role id=binding.id(key,0)
+    data-tone=move||read(binding,key,|p|format!("{:?}",p.tone))
+    aria-description=move||read(binding,key,description).flatten()
     disabled=move||view.with(|w|!w.enabled())||read(binding,key,|p|p.disabled)!=Some(false)
     tabindex=move||match current.get()==Some(key){true=>"0",false=>"-1"}
     aria-selected=move||read(binding,key,|p|p.selected.to_string()).filter(|_|!menu)
     on:keydown=move|e|press(key,e)
     on:click=move|_|binding.dispatch(Intent::Choose(key))>
-    {move||read(binding,key,|p|p.text.to_string())}
+    {move||read(binding,key,caption)}
     </button>}
     }/>
     </div>}
@@ -154,11 +156,13 @@ pub fn search(binding: Binding) -> impl IntoView {
     <div role="listbox" aria-label=label id=list_id(binding) hidden=move||!open(binding)>
     <For each=move||keys(binding) key=|key|*key children=move|key|{
     view!{<button type="button" role="option" tabindex="-1" id=binding.id(key,0)
+    data-tone=move||read(binding,key,|p|format!("{:?}",p.tone))
+    aria-description=move||read(binding,key,description).flatten()
     aria-selected=move||view.with(|w|(w.active_cell()==Some((key,0))).to_string())
     disabled=move||view.with(|w|!w.enabled())||read(binding,key,|p|p.disabled)!=Some(false)
     on:mousedown=move|e:web_sys::MouseEvent|e.prevent_default()
     on:click=move|_|binding.dispatch(Intent::Choose(key))>
-    {move||read(binding,key,|p|p.text.to_string())}</button>}
+    {move||read(binding,key,caption)}</button>}
     }/>
     </div>
     <Show when=move||open(binding)&&keys(binding).is_empty()><span role="status">"No matching results"</span></Show>

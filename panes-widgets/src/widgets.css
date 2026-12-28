@@ -13,6 +13,10 @@
   padding:.45em .55em;border-radius:.42em
 }
 [data-widget] :is(button,label) {cursor:pointer}
+[data-widget] label:has(>.pw-pair) {width:100%;min-width:0}
+[data-widget] .pw-pair {display:flex;flex:1;min-width:0;gap:.5em;text-align:start}
+[data-widget] .pw-pair>span {flex:1 1 60%;max-width:max-content;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+[data-widget] .pw-pair>span:last-child {flex-basis:40%;margin-inline-start:auto;text-align:end}
 [data-widget] button:hover,[data-widget] [data-selected=true] button {background:var(--pw-accent);color:var(--pw-fill)}
 [data-widget] :focus-visible {outline:2px solid var(--pw-accent);outline-offset:-2px}
 [data-widget] :disabled {opacity:.55;cursor:default}

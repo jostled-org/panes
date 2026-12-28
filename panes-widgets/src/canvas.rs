@@ -1,7 +1,7 @@
 use crate::{
     Alignment, Checkbox, Mark, Part, Skin, State, Tone, Typeface, Widget, focus_frame, surface,
 };
-use crate::{CanvasStyle, FocusStyle, Key, canvas_style::inset, image};
+use crate::{CanvasStyle, FocusStyle, Key, RowImage, canvas_style::inset, fitting::value_width};
 use femtovg::{Align, Canvas, ErrorKind, ImageId, Path, Renderer};
 use palette_core::{Color, femtovg::solid_paint};
 use panes::{PanelId, Rect};
@@ -42,12 +42,27 @@ impl CanvasStyle {
         canvas: &mut Canvas<impl Renderer>,
         face: Typeface,
         skin: &Skin,
-        mut lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
+        lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
         mut images: impl FnMut(Key, Key) -> Option<ImageId>,
+    ) -> Result<(), ErrorKind> {
+        self.render_with_row_images(frame, canvas, face, skin, lookup, |widget, row| {
+            images(widget, row).map(RowImage::Original)
+        })
+    }
+
+    /// Draw a frame with a mix of original images and text-colored icons.
+    pub fn render_with_row_images<'a>(
+        &self,
+        frame: &FemtoVgFrame<'_>,
+        canvas: &mut Canvas<impl Renderer>,
+        face: Typeface,
+        skin: &Skin,
+        mut lookup: impl FnMut(PanelId) -> Option<&'a Widget>,
+        mut images: impl FnMut(Key, Key) -> Option<RowImage>,
     ) -> Result<(), ErrorKind> {
         for panel in frame.panels() {
             if let Some(view) = lookup(panel.id) {
-                self.draw_with_images(view, canvas, *panel.rect, face, skin, &mut images)?;
+                self.draw_with_row_images(view, canvas, *panel.rect, face, skin, &mut images)?;
             }
         }
         Ok(())
@@ -75,6 +90,21 @@ impl CanvasStyle {
         skin: &Skin,
         mut images: impl FnMut(Key, Key) -> Option<ImageId>,
     ) -> Result<(), ErrorKind> {
+        self.draw_with_row_images(widget, canvas, area, face, skin, |widget, row| {
+            images(widget, row).map(RowImage::Original)
+        })
+    }
+
+    /// Resolve each (widget key, item key) to an original image, an icon or no image.
+    pub fn draw_with_row_images(
+        &self,
+        widget: &Widget,
+        canvas: &mut Canvas<impl Renderer>,
+        area: Rect,
+        face: Typeface,
+        skin: &Skin,
+        mut images: impl FnMut(Key, Key) -> Option<RowImage>,
+    ) -> Result<(), ErrorKind> {
         let style = self.normalized();
         let cursor = widget.cursor();
         for (index, (bounds, part)) in widget.layout(area).enumerate() {
@@ -97,7 +127,7 @@ impl CanvasStyle {
 
 struct CellPaint<'a> {
     style: &'a CanvasStyle,
-    image: Option<ImageId>,
+    image: Option<RowImage>,
     face: Typeface,
     skin: &'a Skin,
     state: State,
@@ -114,6 +144,7 @@ impl CellPaint<'_> {
             return self.skin.on_accent();
         }
         let tone = match part.mark {
+            _ if part.tone != Tone::Neutral => part.tone,
             Mark::Link | Mark::Button | Mark::Icon => Tone::Accent,
             _ if part.selected => Tone::Accent,
             _ => part.tone,
@@ -146,7 +177,7 @@ impl CellPaint<'_> {
                 w: (area.w - space - 2. * gutter).max(0.),
                 ..area
             };
-            let label = self.row_image(canvas, label)?;
+            let label = self.row_image(canvas, label, &color)?;
             self.label(canvas, label, part, &color)
         })
     }
@@ -184,13 +215,14 @@ impl CellPaint<'_> {
         &self,
         canvas: &mut Canvas<impl Renderer>,
         label: Rect,
+        color: &Color,
     ) -> Result<Rect, ErrorKind> {
         let side = self.style.image_size.min(label.w).min(label.h);
         if side <= 0. {
             return Ok(label);
         }
-        let id = match self.image {
-            Some(id) => id,
+        let image = match self.image {
+            Some(image) => image,
             None => return Ok(label),
         };
         let rect = Rect {
@@ -199,7 +231,7 @@ impl CellPaint<'_> {
             w: side,
             h: side,
         };
-        image(canvas, id, rect, self.style.image_fit, self.style.radius)?;
+        image.draw(canvas, rect, self.style.image_fit, self.style.radius, color)?;
         let advance = side + self.style.label_gutter;
         Ok(Rect {
             x: label.x + advance,
@@ -215,7 +247,17 @@ impl CellPaint<'_> {
         part: &Part,
         color: &Color,
     ) -> Result<(), ErrorKind> {
-        if label.w <= 0. || self.style.text_size <= 0. {
+        if label.w <= 0. {
+            return Ok(());
+        }
+        if let Some(value) = part
+            .value
+            .as_deref()
+            .filter(|s| !s.is_empty() && self.style.value_size > 0.)
+        {
+            return self.pair(canvas, label, &part.text, value, color);
+        }
+        if self.style.text_size <= 0. {
             return Ok(());
         }
         if matches!(part.mark, Mark::Multiline) {
@@ -228,6 +270,43 @@ impl CellPaint<'_> {
         };
         let (size, align) = text_style(part.mark, self.style.text_size);
         face.label(canvas, label, &part.text, size, align, color)?;
+        Ok(())
+    }
+
+    fn pair(
+        &self,
+        canvas: &mut Canvas<impl Renderer>,
+        label: Rect,
+        name: &str,
+        value: &str,
+        color: &Color,
+    ) -> Result<(), ErrorKind> {
+        let size = self.style.text_size;
+        let value_size = self.style.value_size;
+        if size == 0. || name.is_empty() {
+            self.face
+                .label(canvas, label, value, value_size, Align::Right, color)?;
+            return Ok(());
+        }
+        let available = (label.w - self.style.label_gutter).max(0.);
+        let width = value_width(
+            available,
+            self.face.width(canvas, name, size)?,
+            self.face.width(canvas, value, value_size)?,
+        );
+        let left = Rect {
+            w: available - width,
+            ..label
+        };
+        let right = Rect {
+            x: label.x + label.w - width,
+            w: width,
+            ..label
+        };
+        self.face
+            .label(canvas, left, name, size, Align::Left, color)?;
+        self.face
+            .label(canvas, right, value, value_size, Align::Right, color)?;
         Ok(())
     }
 

@@ -25,6 +25,12 @@ impl Cell {
     pub fn text(self) -> String {
         self.read(|p, _| p.text.to_string()).into_iter().collect()
     }
+    pub fn description(self) -> Option<String> {
+        self.read(|p, _| description(p)).flatten()
+    }
+    pub fn caption(self) -> Option<AnyView> {
+        self.read(|p, _| caption(p))
+    }
     pub fn disabled(self) -> bool {
         self.read(|p, w| {
             p.disabled
@@ -39,6 +45,24 @@ impl Cell {
         if let Some(event) = event {
             self.send.run(event)
         }
+    }
+}
+
+pub(crate) fn description(part: &Part) -> Option<String> {
+    part.value
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+}
+
+pub(crate) fn caption(part: &Part) -> AnyView {
+    let name = part.text.to_string();
+    match description(part) {
+        None => name.into_any(),
+        Some(value) => view! {
+            <span class="pl-pair"><span>{name}</span><span aria-hidden="true">{value}</span></span>
+        }
+        .into_any(),
     }
 }
 
@@ -159,9 +183,10 @@ fn button(cell: Cell, mark: Mark) -> AnyView {
     view! {
     <button type="button" role=role disabled=move||cell.disabled()
     aria-label=move||cell.read(semantics::button_name).flatten()
+    aria-description=move||cell.description()
     aria-expanded=expanded aria-selected=move||selected().filter(|_|role.is_some())
     aria-pressed=move||selected().filter(|_|matches!(mark,Mark::Cell|Mark::Option|Mark::Link))
-    on:click=move|_|cell.dispatch(String::new())>{move||cell.text()}</button>
+    on:click=move|_|cell.dispatch(String::new())>{move||cell.caption()}</button>
     }
     .into_any()
 }

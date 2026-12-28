@@ -4,6 +4,10 @@
 .pl-control :is(input,textarea,button,progress){min-width:0;font:inherit;accent-color:var(--pl-accent)}
 .pl-control :is(button,textarea,input:not([type=radio],[type=checkbox])){box-sizing:border-box;width:100%;padding:.4em;color:inherit;border-radius:.4em;border:1px solid var(--pl-grid);background:var(--pl-bg)}
 .pl-control button,.pl-control label{cursor:pointer}
+.pl-control label:has(>.pl-pair){display:flex;align-items:center;gap:.5em;width:100%;min-width:0}
+.pl-control .pl-pair{display:flex;flex:1;min-width:0;gap:.5em;text-align:start}
+.pl-control .pl-pair>span{flex:1 1 60%;max-width:max-content;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pl-control .pl-pair>span:last-child{flex-basis:40%;margin-inline-start:auto;text-align:end}
 .pl-control [aria-pressed=true],.pl-control [aria-selected=true] button,.pl-control [role=tab][aria-selected=true]{color:var(--pl-bg);background:var(--pl-accent)}
 .pl-control :focus-visible,.pl-chart:focus-visible{outline:2px solid var(--pl-accent);outline-offset:-2px}
 .pl-control [aria-invalid=true],.pl-control [data-tone=Error]{color:var(--pl-alert)}

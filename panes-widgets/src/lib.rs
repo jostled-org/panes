@@ -72,7 +72,7 @@ pub use node::{ControlError, IconButton, Key, Kind, Node, Operation, State};
 pub use overlay::{Overlay, place};
 pub use pagination::Pagination;
 #[cfg(feature = "femtovg")]
-pub use paint::{focus_frame, image, surface};
+pub use paint::{RowImage, focus_frame, image, surface};
 pub use progress::{Loading, Progress};
 pub use scale::{NumericInput, Scale, Slider};
 pub use selection::{Accordion, MultiSelect};

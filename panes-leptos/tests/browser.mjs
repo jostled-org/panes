@@ -151,6 +151,11 @@ async function controls(page){
   assert.ok(await control(id).getAttribute('aria-label'))
  }
  await page.keyboard.press("Escape")
+ const east=control(9).getByRole('button',{name:'East',exact:true})
+ assert.equal(await east.getAttribute('aria-description'),'32 ms')
+ await east.getByText('32 ms').click()
+ assert.equal(await east.getAttribute('aria-pressed'),'true')
+ assert.equal(await control(21).getByRole('radio',{name:'East',exact:true}).getAttribute('aria-description'),'32 ms')
  const box=control(5).locator('input')
  const old=Number(await tally.innerText())
  await box.tap()

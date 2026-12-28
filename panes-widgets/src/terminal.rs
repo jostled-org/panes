@@ -1,3 +1,4 @@
+use crate::fitting::{fit_infallible, value_width};
 use crate::{Alignment, Checkbox, Mark, Part, State, Tone, Widget};
 use panes::PanelId;
 use panes_ratatui::TerminalFrame;
@@ -81,8 +82,9 @@ impl Draw for &Widget {
 fn style(state: State, part: &Part, focused: bool) -> Style {
     let color = match (state, part.tone) {
         (State::Disabled | State::Busy, _) => Color::DarkGray,
-        (State::Invalid, _) | (_, Tone::Error) => Color::LightRed,
         _ if part.disabled => Color::DarkGray,
+        (State::Invalid, _) | (_, Tone::Error) => Color::LightRed,
+        (_, Tone::Neutral) if part.selected && !focused => Color::Cyan,
         (_, Tone::Accent) => Color::Cyan,
         (_, Tone::Success) => Color::Green,
         (_, Tone::Warning) => Color::Yellow,
@@ -91,7 +93,7 @@ fn style(state: State, part: &Part, focused: bool) -> Style {
     let base = Style::default().fg(color);
     match part.mark {
         _ if focused => base.add_modifier(Modifier::REVERSED | Modifier::BOLD),
-        _ if part.selected => base.fg(Color::Cyan).add_modifier(Modifier::UNDERLINED),
+        _ if part.selected => base.add_modifier(Modifier::UNDERLINED),
         Mark::Heading | Mark::Badge | Mark::Metric => base.add_modifier(Modifier::BOLD),
         Mark::Link | Mark::Tab => base.add_modifier(Modifier::UNDERLINED),
         _ => base,
@@ -107,11 +109,32 @@ fn paint(buffer: &mut Buffer, rect: Rect, part: &Part, style: Style) {
         _ => Align::Left,
     };
     let text = display(part, usize::from(rect.width));
+    if let Some(value) = part.value.as_deref().filter(|s| !s.is_empty()) {
+        return pair(buffer, rect, &text, value, style);
+    }
     let mut paragraph = Paragraph::new(text).style(style).alignment(align);
     if matches!(part.mark, Mark::Multiline | Mark::Text(_)) {
         paragraph = paragraph.wrap(Wrap { trim: false });
     }
     paragraph.render(rect, buffer);
+}
+fn columns(s: &str) -> f32 {
+    ratatui::text::Span::raw(s).width() as f32
+}
+fn fit_columns(text: &str, limit: f32) -> std::borrow::Cow<'_, str> {
+    match limit {
+        1. if columns(text) > 1. => std::borrow::Cow::Borrowed("…"),
+        _ => fit_infallible(text, limit, columns),
+    }
+}
+fn pair(buffer: &mut Buffer, rect: Rect, name: &str, value: &str, style: Style) {
+    let available = f32::from(rect.width.saturating_sub(1));
+    let width = value_width(available, columns(name), columns(value)).ceil();
+    let left = fit_columns(name, available - width);
+    let right = fit_columns(value, width);
+    let x = rect.right().saturating_sub(columns(&right) as u16);
+    buffer.set_string(rect.x, rect.y, left, style);
+    buffer.set_string(x, rect.y, right, style);
 }
 fn display(part: &Part, width: usize) -> String {
     let text = &part.text;

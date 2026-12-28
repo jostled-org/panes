@@ -128,6 +128,11 @@ fn egui_paints_every_widget_and_keeps_passwords_masked() {
         output.textures_delta.clear();
         assert!(!output.shapes.is_empty(), "{}", view.name);
         assert!(!format!("{:?}", output.shapes).contains("hidden-value"));
+        if matches!(view.key, 9 | 21) {
+            assert!(output.shapes.iter().any(|shape| matches!(
+                &shape.shape, egui::Shape::Text(text) if text.galley.text()=="32 ms" && text.pos.x>320.
+            )));
+        }
     }
 }
 
@@ -148,11 +153,27 @@ fn actions_rebuild_widgets_from_application_models() {
 #[cfg(feature = "egui")]
 #[test]
 fn egui_click_emits_one_keyed_toggle() {
+    assert_eq!(
+        click_actions(&Widget::checkbox(7, "Alerts", Checkbox::Checked), 9.),
+        [(7, Intent::Toggle)]
+    );
+}
+
+#[cfg(feature = "egui")]
+#[test]
+fn egui_value_click_chooses_the_row_once() {
+    let items = [Item::new(7, "Theme").with_value("Ember")];
+    let list = Choices::new(ChoiceMode::Sidebar, &items, None).unwrap();
+    let view = Widget::choices(9, "Settings", &list);
+    assert_eq!(click_actions(&view, 220.), [(9, Intent::Choose(7))]);
+}
+
+#[cfg(feature = "egui")]
+fn click_actions(view: &Widget, x: f32) -> Vec<(Key, Intent)> {
     use egui::{Event, Modifiers, PointerButton, RawInput, Rect, pos2, vec2};
     let ctx = egui::Context::default();
     let area = Rect::from_min_size(pos2(0., 0.), vec2(240., 48.));
-    let view = Widget::checkbox(7, "Alerts", Checkbox::Checked);
-    let pos = pos2(9., 9.);
+    let pos = pos2(x, 9.);
     let mut actions = Vec::new();
     let button = |pressed| Event::PointerButton {
         pos,
@@ -179,7 +200,7 @@ fn egui_click_emits_one_keyed_toggle() {
         );
         frame.textures_delta.clear();
     }
-    assert_eq!(actions, [(7, Intent::Toggle)]);
+    actions
 }
 
 #[cfg(feature = "egui")]

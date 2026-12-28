@@ -1,10 +1,13 @@
-use crate::{ControlError, Direction, Key, Kind, Node, State};
+use crate::{ControlError, Direction, Key, Kind, Node, State, Tone};
 use panes::Rect;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Item<'a> {
     pub key: Key,
     pub name: &'a str,
+    /// Supplementary text on the same focus target as the name.
+    pub value: Option<&'a str>,
+    pub tone: Tone,
     pub enabled: bool,
 }
 impl<'a> Item<'a> {
@@ -12,15 +15,30 @@ impl<'a> Item<'a> {
         Self {
             key,
             name,
+            value: None,
+            tone: Tone::Neutral,
             enabled: true,
         }
+    }
+    pub const fn with_value(mut self, value: &'a str) -> Self {
+        self.value = Some(value);
+        self
+    }
+    pub const fn with_tone(mut self, tone: Tone) -> Self {
+        self.tone = tone;
+        self
     }
     pub fn node(self, bounds: Rect, kind: Kind) -> Node<'a> {
         let state = match self.enabled {
             true => State::Ready,
             false => State::Disabled,
         };
-        Node::new(self.key, bounds, self.name, kind).state(state)
+        let mut node = Node::new(self.key, bounds, self.name, kind).state(state);
+        node.tone = self.tone;
+        match self.value {
+            Some(value) => node.with_value(value),
+            None => node,
+        }
     }
 }
 pub(crate) fn unique(keys: impl IntoIterator<Item = Key>) -> Result<(), ControlError> {

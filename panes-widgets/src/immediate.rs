@@ -1,3 +1,4 @@
+use crate::fitting::{fit_infallible, value_width};
 use crate::{Alignment, Checkbox, Intent, Key, Mark, Part, State, Tone, Widget};
 use egui::{Align, Button, Label, Rect, Response, RichText, TextEdit, Ui, UiBuilder};
 use panes::PanelId;
@@ -116,6 +117,12 @@ fn editor(ui: &mut Ui, part: &Part, draft: &str, edit: &mut Option<String>) -> R
 }
 
 fn paint(ui: &mut Ui, part: &Part, state: State) -> Response {
+    if let Some(value) = part.value.as_deref().filter(|s| !s.is_empty()) {
+        return choice_pair(ui, part, state, value);
+    }
+    if part.tone != Tone::Neutral {
+        ui.visuals_mut().override_text_color = Some(ink(ui, part, state));
+    }
     let label = part.text.as_ref();
     match part.mark {
         Mark::Check(value) => {
@@ -137,6 +144,65 @@ fn paint(ui: &mut Ui, part: &Part, state: State) -> Response {
         _ => styled(ui, part, state),
     }
 }
+
+fn choice_text(
+    ui: &Ui,
+    part: &Part,
+    state: State,
+    value: &str,
+) -> (RichText, egui::Atom<'static>, RichText) {
+    let spacing = ui.spacing();
+    let mark = match part.mark {
+        Mark::Radio(_) | Mark::Check(_) => spacing.icon_width + spacing.icon_spacing,
+        _ => 0.,
+    };
+    let available =
+        (ui.available_width() - mark - 2. * (spacing.button_padding.x + spacing.item_spacing.x))
+            .max(0.);
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let color = ink(ui, part, state);
+    let measure = |s: &str| {
+        ui.painter()
+            .layout_no_wrap(s.to_owned(), font.clone(), color)
+            .size()
+            .x
+    };
+    let width = value_width(available, measure(&part.text), measure(value));
+    let text = |s: &str, limit| RichText::new(fit_infallible(s, limit, measure)).color(color);
+    (
+        text(&part.text, available - width),
+        egui::Atom::grow(),
+        text(value, width),
+    )
+}
+
+fn choice_pair(ui: &mut Ui, part: &Part, state: State, value: &str) -> Response {
+    let size = ui.available_size();
+    let atoms = choice_text(ui, part, state, value);
+    let (response, role, selected) = match part.mark {
+        Mark::Radio(on) => (
+            ui.add_sized(size, egui::RadioButton::new(on, atoms)),
+            egui::Role::RadioButton,
+            on,
+        ),
+        Mark::Check(check) => {
+            let mut on = check == Checkbox::Checked;
+            let response = ui.add_sized(size, egui::Checkbox::new(&mut on, atoms));
+            (response, egui::Role::CheckBox, on)
+        }
+        _ => (
+            ui.add_sized(size, Button::selectable(part.selected, atoms)),
+            egui::Role::Button,
+            part.selected,
+        ),
+    };
+    response.widget_info(|| {
+        let mut info = egui::WidgetInfo::selected(role, response.enabled(), selected, &part.text);
+        info.current_text_value = Some(value.to_owned());
+        info
+    });
+    response
+}
 fn alignment(align: Alignment) -> Align {
     match align {
         Alignment::Start => Align::Min,
@@ -144,16 +210,18 @@ fn alignment(align: Alignment) -> Align {
         Alignment::End => Align::Max,
     }
 }
-fn styled(ui: &mut Ui, part: &Part, state: State) -> Response {
+fn ink(ui: &Ui, part: &Part, state: State) -> egui::Color32 {
     let visuals = ui.visuals();
-    let ink = match (state, part.tone) {
+    match (state, part.tone) {
         (State::Invalid, _) | (_, Tone::Error) => visuals.error_fg_color,
         (_, Tone::Warning) => visuals.warn_fg_color,
         (_, Tone::Success) => egui::Color32::from_rgb(40, 158, 116),
         (_, Tone::Accent) => visuals.hyperlink_color,
         _ => visuals.text_color(),
-    };
-    let text = RichText::new(part.text.as_ref()).color(ink);
+    }
+}
+fn styled(ui: &mut Ui, part: &Part, state: State) -> Response {
+    let text = RichText::new(part.text.as_ref()).color(ink(ui, part, state));
     match part.mark {
         Mark::Metric => ui.label(text.heading()),
         Mark::Badge | Mark::Heading if part.intent.is_none() => ui.label(text.strong()),

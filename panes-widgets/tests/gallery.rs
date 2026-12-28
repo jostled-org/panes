@@ -183,6 +183,129 @@ fn styled_frame_draws_keyed_images_and_readable_filled_focus() -> Result<(), pre
 }
 
 #[test]
+fn long_choice_columns_match_independently_ellipsized_labels() -> Result<(), preview::Failure> {
+    use femtovg::Align;
+    use panes_widgets::{CanvasStyle, ChoiceMode, Choices, Item, Skin, Typeface, Widget};
+    let name = "A long name that will not fit";
+    let value = "A long value that will not fit";
+    let items = [Item::new(1, name).with_value(value)];
+    let list = Choices::new(ChoiceMode::Sidebar, &items, None).unwrap();
+    let view = Widget::choices(9, "Settings", &list);
+    let frame = preview::render_with(|canvas| {
+        canvas.set_size(640, 240, 1.);
+        canvas.clear_rect(0, 0, 640, 240, femtovg::Color::rgb(28, 49, 76));
+        let face = Typeface::load(canvas, FONT, 1.)?;
+        let skin = Skin::dark();
+        let style = CanvasStyle {
+            text_size: 24.,
+            value_size: 18.,
+            ..CanvasStyle::default()
+        };
+        let row = Rect {
+            x: 0.,
+            y: 0.,
+            w: 320.,
+            h: 80.,
+        };
+        style.draw(&view, canvas, row, face, &skin)?;
+        // The right half is the reference. Gutters leave 300 units for text.
+        canvas.translate(320., 0.);
+        let left = Rect {
+            x: 7.,
+            w: 180.,
+            ..row
+        };
+        let right = Rect {
+            x: 193.,
+            w: 120.,
+            ..row
+        };
+        face.label(canvas, left, name, 24., Align::Left, &skin.accent)?;
+        face.label(canvas, right, value, 18., Align::Right, &skin.accent)?;
+        Ok(())
+    })?;
+    for y in 15..65 {
+        let start = (y * 640 + 7) * 4;
+        let end = start + 306 * 4;
+        // Allow subpixel rounding when rasterizing the same glyphs 320 pixels apart.
+        let delta = frame[start..end]
+            .iter()
+            .zip(&frame[start + 1280..end + 1280])
+            .map(|(a, b)| a.abs_diff(*b))
+            .max()
+            .unwrap();
+        assert!(delta <= 2, "text differs by {delta} at y={y}");
+    }
+    Ok(())
+}
+
+#[test]
+fn choice_icons_use_text_ink_and_preserve_transparency() -> Result<(), preview::Failure> {
+    use femtovg::{ImageFlags, ImageSource, imgref::Img, rgb::RGBA8};
+    use panes_widgets::{
+        CanvasStyle, ChoiceMode, Choices, FocusStyle, Item, RowImage, Skin, Tone, Typeface, Widget,
+    };
+    let items = [
+        Item::new(1, "Theme")
+            .with_value("Ember")
+            .with_tone(Tone::Error),
+        Item::new(2, "Remove")
+            .with_value("Ember")
+            .with_tone(Tone::Error),
+        Item {
+            enabled: false,
+            ..Item::new(3, "Locked")
+                .with_value("Ember")
+                .with_tone(Tone::Error)
+        },
+        Item::new(4, "Photo"),
+    ];
+    let choices = Choices::new(ChoiceMode::Sidebar, &items, Some(2)).unwrap();
+    let widget = Widget::choices(9, "Settings", &choices).focus_part(0);
+    let frame = preview::render_with(|canvas| {
+        canvas.set_size(640, 240, 1.);
+        let face = Typeface::load(canvas, FONT, 1.)?;
+        let pixels = [RGBA8::new(17, 23, 42, 255), RGBA8::new(0, 0, 0, 0)];
+        let id = canvas.create_image(
+            ImageSource::Rgba(Img::new(&pixels, 2, 1)),
+            ImageFlags::NEAREST,
+        )?;
+        let style = CanvasStyle {
+            focus: FocusStyle::Fill,
+            text_size: 24.,
+            value_size: 32.,
+            ..CanvasStyle::default()
+        };
+        let area = Rect {
+            x: 0.,
+            y: 0.,
+            w: 640.,
+            h: 240.,
+        };
+        style.draw_with_row_images(&widget, canvas, area, face, &Skin::dark(), |_, key| {
+            Some(match key {
+                4 => RowImage::Original(id),
+                _ => RowImage::Icon(id),
+            })
+        })?;
+        Ok(())
+    })?;
+    for (y, ink) in [
+        (30, [9, 19, 30]),
+        (90, [255, 171, 171]),
+        (150, [169, 186, 203]),
+    ] {
+        assert_eq!(pixel(&frame, 15, y), ink);
+        assert_eq!(pixel(&frame, 31, y), pixel(&frame, 340, y));
+        assert!((45..160).any(|x| pixel(&frame, x, y) == ink));
+        assert!((535..633).any(|x| pixel(&frame, x, y) == ink));
+    }
+    assert_eq!(pixel(&frame, 15, 210), [17, 23, 42]);
+    assert_eq!(pixel(&frame, 31, 210), [28, 49, 76]);
+    Ok(())
+}
+
+#[test]
 fn styled_checkbox_scales_marks_and_reserves_the_ring() -> Result<(), preview::Failure> {
     use panes_widgets::{CanvasStyle, Checkbox, Skin, Typeface, Widget};
     let frame = preview::render_with(|canvas| {

@@ -164,25 +164,33 @@ are in logical canvas units.
 ```rust
 # #[cfg(feature = "femtovg")]
 # fn draw(canvas: &mut femtovg::Canvas<impl femtovg::Renderer>, face: panes_widgets::Typeface,
-#         logo: femtovg::ImageId) -> Result<(), femtovg::ErrorKind> {
+#         logo: femtovg::ImageId, icon: femtovg::ImageId) -> Result<(), femtovg::ErrorKind> {
 use panes::Rect;
-use panes_widgets::{CanvasStyle, ChoiceMode, Choices, FocusStyle, Input, Intent, Item, Skin, Widget};
+use panes_widgets::{CanvasStyle, ChoiceMode, Choices, FocusStyle, Input, Intent, Item, RowImage, Skin, Tone, Widget};
 
-let items = [Item::new(81, "North"), Item::new(55, "South")];
+let items = [
+    Item::new(81, "North").with_value("18 ms"),
+    Item::new(55, "South").with_value("Offline").with_tone(Tone::Error),
+];
 let stations = Choices::new(ChoiceMode::Sidebar, &items, Some(81)).unwrap();
 let view = Widget::choices(2, "Stations", &stations).focused(true);
 let area = Rect { x: 20., y: 76., w: 960., h: 176. };
 let style = CanvasStyle {
     focus: FocusStyle::Fill,
     text_size: 28.,
+    value_size: 22.,
     radius: 12.,
     label_gutter: 14.,
     icon_size: 24.,
     image_size: 56.,
     ..CanvasStyle::default()
 };
-style.draw_with_images(&view, canvas, area, face, &Skin::dark(), |widget, row| {
-    ((widget, row) == (2, 81)).then_some(logo)
+style.draw_with_row_images(&view, canvas, area, face, &Skin::dark(), |widget, row| {
+    match (widget, row) {
+        (2, 81) => Some(RowImage::Original(logo)),
+        (2, 55) => Some(RowImage::Icon(icon)),
+        _ => None,
+    }
 })?;
 assert_eq!(style.input(&view, area, Input::Touch(48., 120.)), Some(Intent::Choose(81)));
 # Ok(())
@@ -194,6 +202,22 @@ method accepts a panel lookup followed by the image lookup. The host keeps
 the image handles on the canvas that created them. Choices, multi-select
 rows, menu entries and drawer links use their item keys even after a
 reorder. Returning `None` leaves the full remaining width for the label.
+
+Use `draw_with_images` and `render` for original-color images. The
+`draw_with_row_images` and `render_with_row_images` variants also accept
+`RowImage::Icon`. Only the icon's alpha channel matters. Transparent pixels
+show the background, and opaque pixels take the same color as the text,
+including on disabled rows and filled focus.
+
+The name and value share one target. The value aligns to the end and takes
+the space left by the name. When both are long, the value gets two fifths
+of the available text width. Each side truncates independently with an
+ellipsis. `Choices::node` and menu entries keep the full `name` and `value()`.
+Web controls expose the value as an accessible description.
+
+`Item::new` still creates a neutral row without a value. For struct literals,
+use `..Item::new(key, name)` and `..CanvasStyle::default()` or supply the new
+fields explicitly. Custom `Part` literals also need `value: None` for plain rows.
 
 ## Connect a host
 

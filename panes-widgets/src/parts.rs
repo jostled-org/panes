@@ -31,6 +31,8 @@ pub enum Mark {
 /// A leaf of a widget. Password text contains mask glyphs only.
 pub struct Part {
     pub text: Box<str>,
+    /// Unabridged value, independent of the row's name and intent.
+    pub value: Option<Box<str>>,
     pub accessible_name: Option<Box<str>>,
     pub mark: Mark,
     pub intent: Option<Intent>,
@@ -45,6 +47,7 @@ impl Part {
     pub(crate) fn new(text: impl Into<Box<str>>, mark: Mark) -> Self {
         Self {
             text: text.into(),
+            value: None,
             accessible_name: None,
             mark,
             intent: None,
@@ -54,6 +57,17 @@ impl Part {
             weight: 1.,
             depth: 0,
         }
+    }
+    pub(crate) fn choice(item: crate::Item<'_>, mark: Mark) -> Self {
+        Self::new(item.name, mark)
+            .value(item.value)
+            .tone(item.tone)
+            .disabled(!item.enabled)
+            .action(Intent::Choose(item.key))
+    }
+    pub(crate) fn value(mut self, value: Option<&str>) -> Self {
+        self.value = value.map(Box::from);
+        self
     }
     pub(crate) fn action(mut self, intent: Intent) -> Self {
         self.intent = Some(intent);

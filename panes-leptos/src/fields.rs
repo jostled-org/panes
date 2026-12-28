@@ -86,8 +86,9 @@ pub fn check(cell: Cell, mark: Mark) -> AnyView {
         move || cell.read(|p, _| matches!(p.mark, Mark::Check(Checkbox::Mixed))) == Some(true);
     view! {<label><input type=kind role=matches!(mark,Mark::Switch(_)).then_some("switch")
     name=move||radio.then(||cell.view.with(|v|format!("group-{}",v.key)))
+    aria-description=move||cell.description()
     prop:checked=checked prop:indeterminate=mixed disabled=move||cell.disabled()
-    on:change=move|_|cell.dispatch(String::new())/>{move||cell.text()}</label>}
+    on:change=move|_|cell.dispatch(String::new())/>{move||cell.caption()}</label>}
     .into_any()
 }
 pub fn slider(cell: Cell) -> AnyView {
