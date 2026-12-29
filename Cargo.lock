@@ -1929,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "panes"
-version = "0.26.0"
+version = "0.26.1"
 dependencies = [
  "criterion",
  "ratatui",
@@ -1943,7 +1943,7 @@ dependencies = [
 
 [[package]]
 name = "panes-charts"
-version = "0.1.3"
+version = "0.1.4"
 dependencies = [
  "egui",
  "femtovg",
@@ -1965,7 +1965,7 @@ dependencies = [
 
 [[package]]
 name = "panes-css"
-version = "0.15.0"
+version = "0.15.1"
 dependencies = [
  "criterion",
  "panes",
@@ -1975,7 +1975,7 @@ dependencies = [
 
 [[package]]
 name = "panes-egui"
-version = "0.9.3"
+version = "0.9.4"
 dependencies = [
  "criterion",
  "egui",
@@ -1985,7 +1985,7 @@ dependencies = [
 
 [[package]]
 name = "panes-femtovg"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "femtovg",
  "panes",
@@ -1996,7 +1996,7 @@ dependencies = [
 
 [[package]]
 name = "panes-leptos"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "leptos",
  "panes",
@@ -2011,7 +2011,7 @@ dependencies = [
 
 [[package]]
 name = "panes-ratatui"
-version = "0.6.4"
+version = "0.6.5"
 dependencies = [
  "criterion",
  "panes",
@@ -2021,7 +2021,7 @@ dependencies = [
 
 [[package]]
 name = "panes-wasm"
-version = "0.8.0"
+version = "0.8.1"
 dependencies = [
  "criterion",
  "panes",
@@ -2033,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "panes-widgets"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "egui",
  "femtovg",

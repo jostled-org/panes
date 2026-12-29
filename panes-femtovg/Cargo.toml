@@ -1,6 +1,6 @@
 [package]
 name = "panes-femtovg"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 description = "Draw panels and overlays from panes layouts on a FemtoVG canvas"
 license = "MIT OR Apache-2.0"

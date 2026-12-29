@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.5](https://github.com/jostled-org/panes/compare/panes-ratatui-v0.6.4...panes-ratatui-v0.6.5) - 2026-12-29
+
+### Other
+
+- name Jostled, LLC as copyright holder
+
 ## [0.6.4](https://github.com/jostled-org/panes/compare/panes-ratatui-v0.6.3...panes-ratatui-v0.6.4) - 2026-12-28
 
 ### Other

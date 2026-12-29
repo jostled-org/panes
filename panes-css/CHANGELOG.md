@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.15.1](https://github.com/jostled-org/panes/compare/panes-css-v0.15.0...panes-css-v0.15.1) - 2026-12-29
+
+### Other
+
+- name Jostled, LLC as copyright holder
+
 ## [0.15.0](https://github.com/jostled-org/panes/compare/panes-css-v0.14.0...panes-css-v0.15.0) - 2026-12-28
 
 ### Added
