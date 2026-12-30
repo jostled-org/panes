@@ -100,5 +100,7 @@ impl Stations {
 
 #[path = "browser/gallery.rs"]
 pub mod gallery;
+#[path = "browser/matrix.rs"]
+pub mod matrix;
 #[path = "shared/widgets.rs"]
 pub mod widgets;

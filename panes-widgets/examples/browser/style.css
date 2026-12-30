@@ -39,3 +39,6 @@ dialog button{margin:.3rem 0}
 #catalog label{margin:0}
 select{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);padding:.3rem .65rem;border-radius:.5rem}
 #event{overflow-wrap:anywhere}
+#matrix{position:relative;width:100%;height:168px;margin-bottom:1rem;--grid-header:var(--soft);--grid-focus:var(--accent);background:var(--surface)}
+#matrix [data-pane-root],#matrix [data-pane]{height:100%;width:100%;min-width:0}
+#matrix [role=row]>div{text-align:center;border:1px solid var(--line);line-height:26px}

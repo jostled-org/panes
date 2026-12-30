@@ -348,3 +348,55 @@ fn styled_checkbox_scales_marks_and_reserves_the_ring() -> Result<(), preview::F
     assert_eq!(pixel(&frame, 48, 150), accent);
     Ok(())
 }
+
+#[test]
+fn virtual_grid_clips_text_and_restores_the_canvas_for_neighbors() -> Result<(), preview::Failure> {
+    use palette_core::femtovg::solid_paint;
+    use panes_widgets::{CellKey, GridLabel, GridLayout, Skin, Typeface, VirtualGrid, surface};
+    let mut grid = VirtualGrid::new(
+        &[1, 2],
+        &[3, 4],
+        GridLayout {
+            bounds: Rect {
+                x: 20.,
+                y: 20.,
+                w: 180.,
+                h: 72.,
+            },
+            row_height: 28.,
+            column_width: 80.,
+            row_header_width: 60.,
+            column_header_height: 24.,
+        },
+    )
+    .unwrap();
+    grid.set_focus(Some(CellKey { row: 1, column: 3 })).unwrap();
+    let view = grid.view().frame(15, "Clipped", |_| {
+        Some(GridLabel::new("An overflowing label"))
+    });
+    let skin = Skin::dark();
+    let frame = preview::render_with(|canvas| {
+        canvas.set_size(640, 240, 1.);
+        canvas.clear_rect(0, 0, 640, 240, femtovg::Color::rgb(240, 5, 245));
+        let face = Typeface::load(canvas, FONT, 1.)?;
+        view.draw(canvas, face, &skin, 22.)?;
+        surface(
+            canvas,
+            Rect {
+                x: 300.,
+                y: 20.,
+                w: 120.,
+                h: 72.,
+            },
+            0.,
+            &solid_paint(&skin.accent),
+        );
+        Ok(())
+    })?;
+    let accent = [skin.accent.r, skin.accent.g, skin.accent.b];
+    assert_eq!(pixel(&frame, 82, 46), accent);
+    assert_eq!(pixel(&frame, 320, 60), accent);
+    assert!((20..92).all(|y| pixel(&frame, 200, y) == [240, 5, 245]));
+    assert!((20..200).all(|x| pixel(&frame, x, 92) == [240, 5, 245]));
+    Ok(())
+}

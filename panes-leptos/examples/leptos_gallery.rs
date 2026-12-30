@@ -10,6 +10,9 @@ mod controls;
 #[cfg(feature = "widgets")]
 #[path = "gallery/fixtures.rs"]
 pub mod fixtures;
+#[cfg(feature = "widgets")]
+#[path = "gallery/matrix.rs"]
+mod matrix;
 #[cfg(feature = "charts")]
 #[path = "gallery/plots.rs"]
 mod plots;
@@ -34,7 +37,7 @@ fn Gallery() -> impl IntoView {
     let demo = move || {
         let layout = layouts(error);
         #[cfg(feature = "widgets")]
-        let controls = controls::gallery(ticks, error);
+        let controls = (controls::gallery(ticks, error), matrix::gallery(error));
         #[cfg(not(feature = "widgets"))]
         let controls = ();
         #[cfg(feature = "charts")]

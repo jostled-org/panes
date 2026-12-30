@@ -374,7 +374,7 @@ bash panes-widgets/examples/browser/build.sh
 
 Search for “north”, press Down and Enter, then Down and Enter again to
 update the reading. Escape restores focus to North. Use the gallery's
-layout selector to switch the same 39 controls between CSS and WASM.
+layout selector to switch the 39 controls and the two-axis grid between CSS and WASM.
 Try sorting the table, expanding the tree or adjusting the volume.
 Overlay samples appear inline so they can be inspected together. The dashboard
 uses the same Rust model as the canvas example. The WebKit test serves
@@ -440,6 +440,82 @@ it by that many logical units. Redraw synchronously for focus restoration by
 row key. The binding supports wheel scrolling, Page Up and Page Down, dragging
 the right edge of a cell and Shift+Left or Shift+Right. Call the returned
 function on unmount.
+
+## Large sparse grids
+
+Use `VirtualGrid` for independently ordered row and column keys. The host
+owns the values and supplies uniform dimensions in panel coordinates.
+Call `set_layout` when the panel changes size. A partial final row or
+column counts as visible. The two header dimensions may be zero.
+
+```rust
+use panes::Rect;
+use panes_widgets::{CellKey, Direction, GridHit, GridLabel, GridLayout, Input, Motion, VirtualGrid};
+
+let keys: Box<[_]> = (0..50_000).collect();
+let mut grid = VirtualGrid::new(&keys, &keys, GridLayout {
+    bounds: Rect { x: 0., y: 0., w: 310., h: 210. },
+    row_height: 10., column_width: 10.,
+    row_header_width: 10., column_header_height: 10.,
+})?;
+grid.scroll_to(100, 900);
+grid.set_focus(Some(CellKey { row: 100, column: 929 }))?;
+grid.navigate(Motion::Step(Direction::Right));
+assert_eq!(grid.view().visible_columns(), 901..931);
+
+let frame = grid.view().frame(82, "Comparison", |hit| match hit {
+    GridHit::RowHeader(key) | GridHit::ColumnHeader(key) =>
+        Some(GridLabel::new(key.to_string())),
+    GridHit::Cell(key) if (key.row + 800) % 50_000 == key.column =>
+        Some(GridLabel::new("●")),
+    GridHit::Cell(_) => None,
+});
+assert_eq!(frame.tiles().count(), 20 + 30 + 600);
+if let Some(event) = frame.input(Input::Activate) {
+    let activated = grid.apply(event.action);
+    grid.select(activated)?;
+}
+assert_eq!(grid.selected(), Some(CellKey { row: 100, column: 930 }));
+# Ok::<(), panes_widgets::VirtualGridError>(())
+```
+
+`view()` borrows the model. Use its lazy `cells()`, `row_headers()`,
+`column_headers()` and `hit(x, y)` for custom drawing. `frame` owns only
+visible labels and geometry. Its callback runs once per visible item,
+including empty slots. Supply a `GridLabel` with a custom accessible name,
+tone or empty glyph where needed. Give each pane a distinct frame key.
+
+| Host | Render one panel |
+| --- | --- |
+| Ratatui | Use integral buffer coordinates and `frame.render_widget(grid_frame.terminal(style), area)`. |
+| egui | Call `grid_frame.show_egui(ui)` with bounds in UI points and route its optional `GridEvent`. |
+| FemtoVG | Call `grid_frame.draw(canvas, face, &skin, text_size)?` in the panel's coordinate system. |
+| CSS | Return `Some(grid_frame.html())` from the panel lookup in `panes_css::render_html`. Use the measured content size. |
+| WASM | Use the same fragment in `panes_wasm::render_html` with the panel's resolved bounds. |
+| Leptos | Pass a reactive `Arc<GridFrame>` and an event callback to `panes_leptos::VirtualGridView`. |
+
+For terminal and canvas input, pass completed pointer, touch, movement or
+activation events to `grid_frame.input`. Send `GridAction::Navigate` for
+paging and `GridAction::Scroll` for wheel deltas. Route by `GridEvent.key`
+and publish a new frame after applying the action. Activation focuses a
+visible pair and returns it to the host. Selection is explicit. Scrolling
+leaves focus intact and offscreen focus cannot activate.
+
+For DOM output call `bindVirtualGrid(panel, dispatch)` from `WIDGET_JS`
+on a stable container per pane. The callback receives the instance key
+and an action with type `resize` (width, height), `navigate` (key),
+`scroll` (rows, columns) or `activate` (row, column). Keep keys as decimal
+strings or BigInts. Redraw synchronously and call the returned disposer on
+unmount. Style the grid with `--grid-header`, `--grid-focus`,
+`--grid-selected`, `--grid-selected-ink` and `--grid-{accent,success,warning,error}`.
+See [the browser gallery](examples/browser/app.js) for both layout paths.
+
+`refresh` replaces both orders atomically. Check `GridLoss.focus` and
+`GridLoss.selection` for a removed pair and the missing axis. The host
+chooses the fallback. To link panes, pass `first_cell()` to the other
+pane's `scroll_to_cell` when present and copy `selected()` with `select`.
+`set_focus` and `reveal` can be used independently. Each grid clamps to
+its own panel and rejects unknown keys.
 
 ## Composite navigation
 

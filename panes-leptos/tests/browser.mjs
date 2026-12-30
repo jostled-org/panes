@@ -325,7 +325,7 @@ try{
   await layouts(page)
   await adaptive(page)
   await benchmark(page,set)
-  if(['both','widgets'].includes(set)) {await tones(page);await controls(page);await navigation(page)}
+  if(['both','widgets'].includes(set)) {await tones(page);await controls(page);await navigation(page);await matrix(page)}
   if(['both','charts'].includes(set)) await charts(page)
   await lifecycle(page)
   assert.equal(await page.locator('#error').innerText(),'')
@@ -334,6 +334,30 @@ try{
   process.stdout.write(set+' passed\n')
  }
 } finally{await browser.close()}
+
+async function matrix(page){
+ const grid=page.locator('[data-virtual-grid="82"]')
+ const active=()=>grid.getAttribute('aria-activedescendant')
+ const first=grid.getByRole('gridcell').first()
+ await first.click()
+ const id='vg-82-9007199254740993-9007199254740993'
+ assert.equal(await active(),id)
+ const original=page.locator('#'+id)
+ assert.equal(await original.getAttribute('aria-selected'),'true')
+ await grid.press('ArrowRight')
+ await grid.press('Enter')
+ assert.equal(await active(),'vg-82-9007199254740993-9007199254740994')
+ await grid.press('ArrowLeft')
+ await page.locator('#matrix-reverse').evaluate(el=>el.click())
+ assert.equal(await active(),id)
+ assert.ok(await grid.evaluate(el=>el===document.activeElement))
+ assert.equal(await original.getAttribute('aria-colindex'),'4')
+ await page.locator('#matrix-remove').evaluate(el=>el.click())
+ assert.equal(await active(),null)
+ assert.equal(await original.count(),0)
+ await grid.press('Enter')
+ assert.equal(await active(),null)
+}
 
 async function navigation(page){
  const catalog=id=>page.locator('#catalog [data-control="'+id+'"]')

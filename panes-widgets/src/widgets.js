@@ -80,7 +80,7 @@ export function bindGrid(root, dispatch) {
     return cell ? Array.from(cell.parentNode.children).indexOf(cell) : -1
   }
   root.addEventListener('wheel',event=>{
-    const grid = event.target.closest('[role=grid]')
+    const grid = event.target.closest('[role=grid][data-widget]')
     if (!grid || !event.deltaY || event.ctrlKey) return
     const rows = grid.querySelectorAll('[role=row]')
     const edge = event.deltaY < 0 ? rows[0] : rows[rows.length-1]
@@ -90,7 +90,7 @@ export function bindGrid(root, dispatch) {
     send(grid,undefined,Math.sign(event.deltaY))
   },{...options,passive:false})
   root.addEventListener('keydown',event=>{
-    const grid=event.target.closest('[role=grid]')
+    const grid=event.target.closest('[role=grid][data-widget]')
     if (!grid) return
     const col=cellIndex(event.target)
     if(event.shiftKey && col>=0 && ['ArrowLeft','ArrowRight'].includes(event.key)){
@@ -103,10 +103,10 @@ export function bindGrid(root, dispatch) {
     }
   },options)
   root.addEventListener('pointerdown',event=>{
-    const cell=event.target.closest('[role=grid] [role=gridcell]')
+    const cell=event.target.closest('[role=grid][data-widget] [role=gridcell]')
     if(!cell || event.button!==0 || cell.getBoundingClientRect().right-event.clientX>8) return
     event.preventDefault()
-    drag={grid:cell.closest('[role=grid]'),column:cellIndex(cell),x:event.clientX,id:event.pointerId}
+    drag={grid:cell.closest('[role=grid][data-widget]'),column:cellIndex(cell),x:event.clientX,id:event.pointerId}
     root.setPointerCapture(event.pointerId)
   },options)
   root.addEventListener('pointerup',event=>{
@@ -117,4 +117,61 @@ export function bindGrid(root, dispatch) {
   },options)
   root.addEventListener('pointercancel',()=>{drag=null},options)
   return ()=>events.abort()
+}
+
+// Bind one stable panel container. The host redraws its grid synchronously.
+// All identities cross the JS boundary as decimal strings.
+export function bindVirtualGrid(panel, dispatch) {
+  const controller = new AbortController()
+  const options = {signal: controller.signal}
+  const grid = () => panel.querySelector('[data-virtual-grid]')
+  function send(view, action) {
+    const key = view.dataset.virtualGrid
+    const restore = view === document.activeElement
+    dispatch(key, action)
+    const next = grid()
+    if (restore && next?.dataset.virtualGrid === key && !view.isConnected) {
+      next.focus({preventScroll:true})
+    }
+  }
+  function activate(view, cell) {
+    if (!cell || !view.contains(cell) || !cell.matches('[role=gridcell]')) return
+    send(view,{type:'activate',row:cell.dataset.row,column:cell.dataset.column})
+  }
+  panel.addEventListener('click', event => {
+    const view = event.target.closest('[data-virtual-grid]')
+    if (!view || event.defaultPrevented) return
+    view.focus({preventScroll:true})
+    activate(view,event.target.closest('[role=gridcell]'))
+  }, options)
+  panel.addEventListener('keydown', event => {
+    const view = event.target.closest('[data-virtual-grid]')
+    if (!view || event.defaultPrevented || event.isComposing || event.metaKey || event.altKey || event.shiftKey) return
+    if (!event.ctrlKey && ['Enter',' '].includes(event.key)) {
+      event.preventDefault()
+      const active = view.getAttribute('aria-activedescendant')
+      activate(view, active && document.getElementById(active))
+      return
+    }
+    const key = event.ctrlKey ? ({Home:'First',End:'Last'})[event.key] : event.key
+    if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Home','End','First','Last','PageUp','PageDown'].includes(key)) return
+    event.preventDefault()
+    send(view,{type:'navigate',key})
+  }, options)
+  panel.addEventListener('wheel', event => {
+    const view = event.target.closest('[data-virtual-grid]')
+    if (!view || event.defaultPrevented || event.ctrlKey || !(event.deltaX || event.deltaY)) return
+    event.preventDefault()
+    send(view,{type:'scroll',rows:Math.sign(event.deltaY),columns:Math.sign(event.deltaX)})
+  }, {...options,passive:false})
+  const observer = new ResizeObserver(([entry]) => {
+    const view = grid()
+    const {width,height} = entry.contentRect
+    if (view) send(view,{type:'resize',width,height})
+  })
+  observer.observe(panel)
+  return () => {
+    observer.disconnect()
+    controller.abort()
+  }
 }

@@ -12,6 +12,7 @@ const mime = { 'index.html':'text/html', 'browser.js':'application/javascript', 
 async function exerciseGallery(page, layout) {
   await page.locator('#layout').selectOption(layout)
   const host = layout === 'css' ? '[data-pane]' : '[data-panel]'
+  await exerciseMatrix(page,host)
   const widgets = page.locator('#samples ' + host + ' [data-widget]')
   assert.equal(await widgets.count(), 39)
   assert.ok(await widgets.evaluateAll(views => views.every(view => view.offsetHeight > 0 && view.offsetWidth > 0)))
@@ -74,6 +75,47 @@ async function exerciseGallery(page, layout) {
   await control(38).getByText('Next').click()
   assert.match(await control(38).innerText(), layout === 'css' ? /2 \/ 4/ : /3 \/ 4/)
   assert.ok(!(await control(23).innerHTML()).includes('hidden-value'))
+}
+
+async function exerciseMatrix(page,host) {
+  const grid=page.locator('#matrix '+host+' [data-virtual-grid]')
+  const cells=grid.getByRole('gridcell')
+  const active=()=>grid.getAttribute('aria-activedescendant')
+  const panel=page.locator('#matrix')
+  await panel.evaluate(el=>el.style.width='480px')
+  await page.waitForFunction(()=>document.querySelectorAll('#matrix [role=gridcell]').length===25)
+  const first=cells.first()
+  await first.click()
+  const pair='vg-82-9007199254741093-9007199254741893'
+  assert.equal(await active(),pair)
+  assert.equal(await first.getAttribute('aria-selected'),'true')
+  await grid.press('ArrowRight')
+  assert.equal(await active(),'vg-82-9007199254741093-9007199254741894')
+  await grid.press('Enter')
+  assert.equal(await cells.nth(1).getAttribute('aria-selected'),'true')
+  await grid.press('ArrowLeft')
+  await grid.dispatchEvent('wheel',{deltaX:120,deltaY:120})
+  assert.equal(await active(),null)
+  assert.equal(await first.getAttribute('aria-colindex'),'903')
+  await grid.press('Enter')
+  assert.equal(await active(),null)
+  await grid.dispatchEvent('wheel',{deltaX:-120,deltaY:-120})
+  assert.equal(await active(),pair)
+  await panel.evaluate(el=>el.style.width='240px')
+  await page.waitForFunction(()=>document.querySelectorAll('#matrix [role=gridcell]').length===10)
+  const cell=await first.boundingBox()
+  assert.equal((await grid.getByRole('rowheader').first().boundingBox()).y,cell.y)
+  assert.equal((await grid.getByRole('columnheader').first().boundingBox()).x,cell.x)
+  assert.ok(await grid.evaluate(el=>el===document.activeElement))
+  const reverse=page.locator('#matrix-order')
+  await reverse.click()
+  assert.equal(await active(),pair)
+  assert.equal(await first.getAttribute('aria-colindex'),'49101')
+  await grid.press('Enter')
+  assert.equal(await first.getAttribute('aria-selected'),'true')
+  await reverse.click()
+  assert.equal(await active(),pair)
+  assert.equal(await first.getAttribute('aria-colindex'),'902')
 }
 
 function activate(mode, button, keyboard) {

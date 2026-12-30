@@ -34,3 +34,7 @@ mod charts;
 mod vector;
 #[cfg(feature = "charts")]
 pub use charts::{ChartEvent, ChartView, Surface, theme_style};
+#[cfg(feature = "widgets")]
+mod virtual_grid;
+#[cfg(feature = "widgets")]
+pub use virtual_grid::VirtualGridView;

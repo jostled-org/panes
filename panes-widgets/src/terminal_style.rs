@@ -78,10 +78,17 @@ impl TerminalStyle {
             (State::Disabled | State::Busy, _) => style.fg(self.muted),
             _ if part.disabled => style.fg(self.muted),
             (State::Invalid, _) | (_, Tone::Error) => style.fg(self.error),
-            (_, Tone::Accent) => style.fg(self.accent),
-            (_, Tone::Success) => style.fg(self.success),
-            (_, Tone::Warning) => style.fg(self.warning),
-            (_, Tone::Neutral) => style,
+            (_, tone) => self.tinted(style, tone),
+        }
+    }
+
+    pub(crate) fn tinted(&self, style: Style, tone: Tone) -> Style {
+        match tone {
+            Tone::Accent => style.fg(self.accent),
+            Tone::Success => style.fg(self.success),
+            Tone::Warning => style.fg(self.warning),
+            Tone::Error => style.fg(self.error),
+            Tone::Neutral => style,
         }
     }
 }

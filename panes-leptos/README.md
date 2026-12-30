@@ -84,6 +84,14 @@ index of a bad width or incompatible layout.
 
 ## Bind controls
 
+For two-axis sparse data, enable `widgets` and use `VirtualGridView`.
+Build a `panes_widgets::VirtualGrid` and publish a `Signal<Arc<GridFrame>>`
+through the component's `frame` prop. In `on_action`, route the `GridEvent`
+by instance key, apply its action and rebuild the visible frame. The grid
+keeps one tab stop and identifies the active cell by both full-width keys.
+Use `Measure` to update the layout on resize. The
+[matrix example](examples/gallery/matrix.rs) shows reordering and removal.
+
 Keep application data in Rust. Create one reactive `Arc<Widget>` snapshot per
 control. Pass it as `Control`'s `view` and handle `ControlEvent` in `on_action`.
 Apply the typed `Intent` to the model, then publish a fresh snapshot. The

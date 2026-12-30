@@ -104,7 +104,7 @@ If you have your own renderer, draw directly from `panels()`.
 | [`panes-femtovg`](panes-femtovg/README.md) | FemtoVG | `&panes::Rect`. Each panel has its own origin and clip. |
 | [`panes-css`](panes-css/README.md) | HTML | CSS rules that let the browser calculate the layout. |
 | [`panes-wasm`](panes-wasm/README.md) | JavaScript | `WasmRect` (`f64` coordinates) |
-| [`panes-widgets`](panes-widgets/README.md) | All five adapters (FemtoVG by default) | 39 controls with shared navigation and accessibility information. |
+| [`panes-widgets`](panes-widgets/README.md) | All five adapters (FemtoVG by default) | 39 controls and a two-axis virtual grid with shared navigation and accessibility information. |
 | [`panes-charts`](panes-charts/README.md) | All five adapters or headless | 10 chart and time navigation components with linked inspection, live updates, and bounded history. |
 | [`panes-leptos`](panes-leptos/README.md) | Leptos CSR | Reactive layouts with optional `widgets` for controls and `charts` for SVG and Canvas 2D plots. |
 

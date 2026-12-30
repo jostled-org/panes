@@ -78,7 +78,7 @@ impl Widget {
         }
     }
 }
-fn quantize(area: panes::Rect) -> Rect {
+pub(crate) fn quantize(area: panes::Rect) -> Rect {
     let left = area.x.round() as u16;
     let top = area.y.round() as u16;
     Rect::new(

@@ -1,4 +1,4 @@
-import init, { Stations, Gallery } from './browser.js'
+import init, { Stations, Gallery, Matrix } from './browser.js'
 
 await init()
 const board = new Stations()
@@ -98,7 +98,7 @@ new ResizeObserver(([entry]) => {
   board.resize(entry.contentRect.width, Math.max(innerHeight, 320), scale)
 }).observe(get('demo'))
 
-import { bindWidgets, bindModal, bindGrid } from './widgets.js'
+import { bindWidgets, bindModal, bindGrid, bindVirtualGrid } from './widgets.js'
 
 const gallery = new Gallery()
 const styles = document.createElement('style')
@@ -163,9 +163,31 @@ bindGrid(get("samples"),(key,column,delta)=>{
   try {gallery.grid_action(column,delta); drawSample(Number(key))}
   catch(error){get("event").textContent=String(error)}
 })
-get('layout').onchange = drawSamples
+get('layout').onchange = () => {drawSamples(); drawMatrix()}
 window.addEventListener('resize', () => {
   if (positioned()) drawSamples()
 })
 renderRows()
 if (location.hash !== '#catalog') filter.focus({preventScroll: true})
+
+const matrix = new Matrix()
+const matrixPanel = get('matrix')
+function drawMatrix() {
+  matrixPanel.innerHTML = matrix.markup(matrixPanel.clientWidth, matrixPanel.clientHeight, positioned())
+}
+drawMatrix()
+get('matrix-order').onclick = event => {
+  const reversed = event.target.getAttribute('aria-pressed') === 'false'
+  matrix.reorder(reversed)
+  event.target.setAttribute('aria-pressed', String(reversed))
+  drawMatrix()
+}
+bindVirtualGrid(matrixPanel, (key, action) => {
+  if (key !== '82') return
+  switch (action.type) {
+    case 'navigate': matrix.navigate(action.key); break
+    case 'scroll': matrix.scroll(action.rows,action.columns); break
+    case 'activate': matrix.activate(BigInt(action.row),BigInt(action.column)); break
+  }
+  drawMatrix()
+})
