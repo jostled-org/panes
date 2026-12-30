@@ -1,6 +1,6 @@
 [package]
 name = "panes-leptos"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2024"
 description = "Reactive Panes layouts, controls and charts for Leptos CSR"
 license = "MIT OR Apache-2.0"

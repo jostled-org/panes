@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.26.2](https://github.com/jostled-org/panes/compare/panes-v0.26.1...panes-v0.26.2) - 2026-12-30
+
+### Added
+
+- *(panes-widgets)* add a two-axis virtual grid with keyed cell focus
+
 ## [0.26.1](https://github.com/jostled-org/panes/compare/panes-v0.26.0...panes-v0.26.1) - 2026-12-29
 
 ### Other
