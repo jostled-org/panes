@@ -1929,7 +1929,7 @@ dependencies = [
 
 [[package]]
 name = "panes"
-version = "0.26.1"
+version = "0.26.2"
 dependencies = [
  "criterion",
  "ratatui",
@@ -1996,7 +1996,7 @@ dependencies = [
 
 [[package]]
 name = "panes-leptos"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "leptos",
  "panes",
@@ -2033,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "panes-widgets"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "egui",
  "femtovg",
